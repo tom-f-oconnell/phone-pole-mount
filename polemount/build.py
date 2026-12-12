@@ -166,7 +166,7 @@ def write_report(p: Params, out: Path, rows, results, cam, name: str = "report.m
     lines += [
         "",
         f"Solid volume of the kit parts listed: {total:.0f} cm3 (the weight depends on infill; "
-        f"at 4 walls and 40% infill expect very roughly {0.75 * total * 1.27:.0f} g of PETG)."
+        f"with 2 mm walls and 40% infill expect very roughly {0.75 * total * 1.27:.0f} g of PETG)."
         + (f"  The test pieces add {tests:.0f} cm3." if tests else ""),
         "",
         "## Key dimensions",

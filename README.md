@@ -121,8 +121,13 @@ Material: PETG is the default recommendation (tough, and layers bond well).
 PLA works for the phone parts but is brittle for the brush in cold or sun;
 ASA or nylon are fine if you have them.
 
-Settings for all parts: 0.2 mm layers, 0.4 mm nozzle, **4 to 5 walls, 40%
-infill**, 5 top and bottom layers. No part needs supports.
+Settings for all parts, with a 0.6 mm nozzle: 0.2 mm layers, **3 walls
+(about 2 mm), 40% infill**, 5 top and bottom layers. No part needs supports.
+With a 0.4 mm nozzle use 4 to 5 walls. Keep to 0.2 mm layers (0.25 at most)
+even though the nozzle could lay thicker ones: the 45 degree threads are
+only 1.2 mm deep and the joint teeth under 2 mm tall, and thicker layers turn
+them into coarse steps. At 0.6 mm the jaws' grip ridges (0.6 mm wide) may
+print faintly or not at all; the jaws hold the phone without them.
 
 | Part | Way up | Notes |
 |---|---|---|
@@ -140,9 +145,14 @@ The STL files are already in these orientations. One full kit is about
 
 ### Test pieces first
 
-Four small test pieces try each fit with the real parts that go in it (which
-you then keep for the kit). Each prints the way the part it copies does, and
-none depends on the pole, so they can be printed before you measure it.
+Four small test pieces try each fit with the real parts that go in it. Each
+prints the way the part it copies does, and none depends on the pole, so
+they can be printed before you measure it. Print them at the layer height
+you will use for the real parts (0.2 mm above): thicker layers make threads
+and teeth rougher and tighter, so a test at 0.3 mm says little about parts
+at 0.2. They test fit, not strength, so slicer default walls and infill will
+do; print the real parts at the settings above if you mean to keep them for
+the kit.
 `out/preview_fit_tests.png` shows the two bigger ones put together. After
 changing a setting, rebuild and reprint the test piece.
 
