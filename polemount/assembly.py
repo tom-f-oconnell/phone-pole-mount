@@ -43,6 +43,9 @@ def _built(name: str, key: str):
         "brush_holder": lambda: brush.holder(p),
         "brush_screw": lambda: brush.brush_screw(p),
         "fit_test_nut": lambda: joint.fit_test_nut(p.fit.thread_clearance),
+        "fit_test_cradle": lambda: phone.fit_test_cradle(p, part(p, "phone_frame")),
+        "fit_test_ear": lambda: joint.fit_test_ear(p.fit.hole_clearance, JOINT),
+        "fit_test_lug": lambda: joint.fit_test_lug(p.fit.hole_clearance, JOINT),
     }
     return makers[name]()
 
@@ -71,7 +74,14 @@ PART_NAMES = (
     "brush_holder",
     "brush_screw",
     "fit_test_nut",
+    "fit_test_cradle",
+    "fit_test_ear",
+    "fit_test_lug",
 )
+
+#: Small prints that try the fits before the big parts; not part of the kit.
+TEST_PIECES = ("fit_test_nut", "fit_test_cradle", "fit_test_ear", "fit_test_lug")
+KIT_PARTS = tuple(n for n in PART_NAMES if n not in TEST_PIECES)
 
 
 def _axis_x():
@@ -79,14 +89,12 @@ def _axis_x():
     return Plane(origin=(0, 0, 0), x_dir=(0, 0, 1), z_dir=(1, 0, 0)).location
 
 
-def base_group(p: Params, pole_length: float = 260.0) -> list[Placed]:
+def joint_fasteners(p: Params) -> list[Placed]:
+    """Tilt bolt and knob, tightened on the ear and a head's lug."""
     j = JOINT
-    s = base.socket(p)
     x_bolt = j.ear_x0 + j.head_h  # bolt thread origin
     knob_turn = threads.mate_angle(M12, j.lug_x1 - x_bolt)
-    out = [
-        Placed("pole_base", part(p, "pole_base"), "base"),
-        Placed("collet_nut", base.nut_pose(p) * part(p, "collet_nut"), "nut"),
+    return [
         Placed("tilt_bolt", Pos(j.ear_x0, 0, 0) * _axis_x() * part(p, "tilt_bolt"), "bolt"),
         Placed(
             "tilt_knob",
@@ -94,6 +102,14 @@ def base_group(p: Params, pole_length: float = 260.0) -> list[Placed]:
             "knob",
         ),
     ]
+
+
+def base_group(p: Params, pole_length: float = 260.0) -> list[Placed]:
+    s = base.socket(p)
+    out = [
+        Placed("pole_base", part(p, "pole_base"), "base"),
+        Placed("collet_nut", base.nut_pose(p) * part(p, "collet_nut"), "nut"),
+    ] + joint_fasteners(p)
     if pole_length > 0:
         out.append(Placed("pole", cyl_z(s.r_pole, s.z_bore_top - pole_length, s.z_bore_top), "pole", False))
     return out
@@ -196,6 +212,26 @@ def brush_group(p: Params, tilt_deg: float = 30.0, with_brush: bool = True) -> l
 
 
 # ----------------------------------------------------------------------
+# Test pieces, put together with the real parts they are tried with
+# ----------------------------------------------------------------------
+def joint_test_group(p: Params) -> list[Placed]:
+    """Ear and lug test pieces on the real bolt and knob (base frame)."""
+    return [
+        Placed("fit_test_ear", part(p, "fit_test_ear"), "base"),
+        Placed("fit_test_lug", part(p, "fit_test_lug"), "head"),
+    ] + joint_fasteners(p)
+
+
+def cradle_test_group(p: Params, opening: float) -> list[Placed]:
+    """Cradle test piece with the real jaw and screw (cradle frame)."""
+    return [
+        Placed("fit_test_cradle", part(p, "fit_test_cradle"), "head"),
+        Placed("phone_jaw", phone.jaw_pose(opening) * part(p, "phone_jaw"), "jaw"),
+        Placed("phone_screw", phone.screw_pose(p, opening) * part(p, "phone_screw"), "screw"),
+    ]
+
+
+# ----------------------------------------------------------------------
 # Print poses
 # ----------------------------------------------------------------------
 #: How many of each part one complete kit needs.
@@ -210,6 +246,9 @@ QUANTITY = {
     "brush_holder": 1,
     "brush_screw": 2,
     "fit_test_nut": 1,
+    "fit_test_cradle": 1,
+    "fit_test_ear": 1,
+    "fit_test_lug": 1,
 }
 
 #: Which way up each part goes on the printer, in words.
@@ -223,7 +262,10 @@ PRINT_NOTE = {
     "phone_screw": "standing on its knob",
     "brush_holder": "lying on the lug side, teeth and screw bosses up",
     "brush_screw": "standing on its knob",
-    "fit_test_nut": "flat (optional: thread fit test, print it first)",
+    "fit_test_nut": "flat (test piece: for one brush_screw)",
+    "fit_test_cradle": "on its side, like phone_frame (test piece: for phone_jaw and phone_screw)",
+    "fit_test_ear": "standing on its top edge, like pole_base (test piece: with fit_test_lug)",
+    "fit_test_lug": "flat, teeth up (test piece: for fit_test_ear, tilt_bolt and tilt_knob)",
 }
 
 
@@ -235,6 +277,8 @@ def print_pose(p: Params, name: str):
         "tilt_bolt": Rot(90, 0, 0),
         "phone_jaw": Rot(0, 90, 0),
         "brush_holder": Rot(0, 90, 0),
+        "fit_test_ear": Rot(180, 0, 0),
+        "fit_test_lug": Rot(0, 90, 0),
     }.get(name)
     if turn is not None:
         shape = turn * shape

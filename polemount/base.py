@@ -18,8 +18,8 @@ from dataclasses import dataclass
 from build123d import Pos, Rot
 
 from . import threads
-from .geom import box, cyl_z, prism_xz, prism_yz, revolve_z, teardrop_x
-from .joint import JOINT, lobed_disc, teeth_facing_plus_x
+from .geom import box, cyl_z, prism_xz, prism_yz, revolve_z
+from .joint import JOINT, ear, lobed_disc
 from .params import Params
 
 CONE_DEG = 20.0  # half angle of the clamping cone
@@ -87,7 +87,7 @@ def socket(p: Params) -> Socket:
     collar_len = max(6.0, depth + 2.0 - finger_len - THREAD_LEN)
     # The neck never gets thinner than the joint needs, however thin the pole.
     r_neck = max(spec.r_major + 1.0, 16.0)
-    z_flare = -(JOINT.lug_r + 1.5)
+    z_flare = JOINT.ear_bottom
     z_neck_top = z_flare - (r_neck - JOINT.ear_x1)
     z_thread_top = z_neck_top - collar_len
     z_thread_bot = z_thread_top - THREAD_LEN
@@ -116,14 +116,8 @@ def socket(p: Params) -> Socket:
 def _ear(s: Socket, p: Params):
     """Ear plate plus the 45 degree flare that blends it into the round neck."""
     j = JOINT
-    r, top = j.lug_r, j.lug_r  # half width and height above the axis
-    ch = j.ear_chamfer
+    r = j.lug_r
     zf = s.z_flare
-    plate = prism_yz(
-        [(-r + ch, top), (r - ch, top), (r, top - ch), (r, zf), (-r, zf), (-r, top - ch)],
-        j.ear_x0,
-        j.ear_x1,
-    )
     h = zf - s.z_neck_top
     big = s.r_neck + 5
     flare = (
@@ -135,21 +129,7 @@ def _ear(s: Socket, p: Params):
         & prism_yz([(-r, zf), (r, zf), (r + h, zf - h), (-r - h, zf - h)], -big, big)
         & cyl_z(s.r_neck, s.z_neck_top, zf)
     )
-    ear = plate + flare
-    ear = ear + [Pos(j.x_pitch, 0, 0) * t for t in teeth_facing_plus_x(j)]
-    # Bolt hole and the pocket that stops the flat bolt head from turning.
-    # (The base prints upside down, so the hole's printed roof is toward -Z.)
-    ear = ear - teardrop_x(threads.M12.r_major + p.fit.hole_clearance, j.ear_x0 - 1, j.ear_x1 + 3, peak=-1.0)
-    k = 0.25
-    ear = ear - box(
-        j.ear_x0 - 1,
-        j.ear_x0 + j.head_h,
-        -j.head_t / 2 - k,
-        j.head_t / 2 + k,
-        -j.head_w / 2 - k,
-        j.head_w / 2 + k,
-    )
-    return ear
+    return ear(p.fit.hole_clearance, j) + flare
 
 
 def pole_base(p: Params):

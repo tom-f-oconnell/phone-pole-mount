@@ -1,4 +1,5 @@
-"""The toothed tilt joint shared by every head, plus the printed fasteners.
+"""The toothed tilt joint shared by every head, its printed fasteners, and
+the test pieces that try it out before the big parts are printed.
 
 The pole base ends in an *ear*; each head (phone cradle, brush holder) has a
 *lug*.  Their mating faces carry a ring of 24 radial teeth, so the head locks
@@ -18,7 +19,19 @@ from dataclasses import dataclass
 from build123d import Face, Pos, Rot, Shell, Solid, Vector, Wire
 
 from . import threads
-from .geom import reframe, box, cyl_z, prism_xy, prism_xz, revolve_z
+from .geom import (
+    box,
+    cyl_x,
+    cyl_z,
+    hull_disc_segment,
+    prism_xy,
+    prism_xz,
+    prism_yz,
+    reframe,
+    revolve_z,
+    sketch_yz,
+    teardrop_x,
+)
 from .threads import M12
 
 
@@ -48,6 +61,11 @@ class Joint:
     def ear_reach(self) -> float:
         """Furthest the ear gets from the tilt axis (its chamfered corners)."""
         return math.hypot(self.lug_r, self.lug_r - self.ear_chamfer)
+
+    @property
+    def ear_bottom(self) -> float:
+        """Lowest point of the ear plate; the base flares into its neck below."""
+        return -(self.lug_r + 1.5)
 
     # Positions along the tilt axis (base frame, x = 0 on the pole axis).
     @property
@@ -129,6 +147,34 @@ def teeth_facing_minus_x(j: Joint = JOINT, half_shift: bool = True):
     return [reframe(t, (0, 1, 0), (-1, 0, 0)) for t in tooth_ring(j, half_shift)]
 
 
+def ear(hole_clearance: float, j: Joint = JOINT):
+    """The pole base's ear plate, down to ``j.ear_bottom`` (base frame).
+
+    Teeth facing the head, the bolt hole, and the pocket that stops the flat
+    bolt head from turning.
+    """
+    r, top = j.lug_r, j.lug_r  # half width and height above the axis
+    ch = j.ear_chamfer
+    zb = j.ear_bottom
+    plate = prism_yz(
+        [(-r + ch, top), (r - ch, top), (r, top - ch), (r, zb), (-r, zb), (-r, top - ch)],
+        j.ear_x0,
+        j.ear_x1,
+    )
+    body = plate + [Pos(j.x_pitch, 0, 0) * t for t in teeth_facing_plus_x(j)]
+    # (The base prints upside down, so the hole's printed roof is toward -Z.)
+    body = body - teardrop_x(M12.r_major + hole_clearance, j.ear_x0 - 1, j.ear_x1 + 3, peak=-1.0)
+    k = 0.25
+    return body - box(
+        j.ear_x0 - 1,
+        j.ear_x0 + j.head_h,
+        -j.head_t / 2 - k,
+        j.head_t / 2 + k,
+        -j.head_w / 2 - k,
+        j.head_w / 2 + k,
+    )
+
+
 # ----------------------------------------------------------------------
 # Fasteners.  Each is modelled with its axis on +Z.
 # ----------------------------------------------------------------------
@@ -201,6 +247,31 @@ def fit_test_nut(clearance: float):
     """
     body = box(-11, 11, -11, 11, 0, 10)
     return threads.tapped(body, M12, 0, 10, clearance)
+
+
+def fit_test_ear(hole_clearance: float, j: Joint = JOINT):
+    """The pole base's ear on its own, to try the joint before the pole is known.
+
+    It prints the way the base does (standing on the ear's top edge), so its
+    teeth, hole and pocket come out as they will on the base.
+    """
+    return ear(hole_clearance, j)
+
+
+TEST_LEVER = 36.0  # how far the test lug's lever reaches from the tilt axis
+
+
+def fit_test_lug(hole_clearance: float, j: Joint = JOINT):
+    """A head's lug with a short lever, to go on ``fit_test_ear`` (base frame).
+
+    Plate, teeth and hole are those of the brush holder's and the landscape
+    lug, and it prints the same way (teeth up).  The lever gives some purchase
+    for checking that the teeth hold with the knob tight.
+    """
+    outline = hull_disc_segment(0, 0, j.lug_r, (-6.0, TEST_LEVER), (6.0, TEST_LEVER))
+    body = sketch_yz(outline, j.lug_x0, j.lug_x1)
+    body = body + [Pos(j.x_pitch, 0, 0) * t for t in teeth_facing_minus_x(j)]
+    return body - cyl_x(M12.r_major + hole_clearance, j.lug_x0 - 3, j.lug_x1 + 1)
 
 
 @dataclass(frozen=True)

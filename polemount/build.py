@@ -126,8 +126,18 @@ def previews(p: Params, out: Path, log=print) -> list[Path]:
         columns=1,
     )
 
-    plate = _plate(p, [n for n in A.PART_NAMES])
+    plate = _plate(p, A.KIT_PARTS)
     shot("preview_print_plate.png", [("every part, the way up it prints", plate, dict(view_dir=(0.35, 1.0, -0.8)))], size=(1300, 800), columns=1)
+
+    c = phone.cradle(p)
+    shot(
+        "preview_fit_tests.png",
+        [
+            ("cradle test piece, with phone_jaw and phone_screw", A.cradle_test_group(p, c.x_test0 + c.lip + 4.0), dict(view_dir=(-0.6, -1.0, -0.7))),
+            ("joint test pieces, with tilt_bolt and tilt_knob", A.joint_test_group(p), dict(view_dir=(-1.0, 0.9, -0.35))),
+        ],
+        size=(700, 700),
+    )
     return made
 
 
@@ -151,11 +161,13 @@ def write_report(p: Params, out: Path, rows, results, cam, name: str = "report.m
         lines.append(
             f"| {r['name']} | {r['qty']} | `{r['file']}` | {sx:.0f} x {sy:.0f} x {sz:.0f} | {r['volume_cm3']:.0f} cm3 | {r['note']} |"
         )
-    total = sum(r["volume_cm3"] * r["qty"] for r in rows)
+    total = sum(r["volume_cm3"] * r["qty"] for r in rows if r["name"] not in A.TEST_PIECES)
+    tests = sum(r["volume_cm3"] * r["qty"] for r in rows if r["name"] in A.TEST_PIECES)
     lines += [
         "",
-        f"Solid volume of the parts listed: {total:.0f} cm3 (the weight depends on infill; "
-        f"at 4 walls and 40% infill expect very roughly {0.75 * total * 1.27:.0f} g of PETG).",
+        f"Solid volume of the kit parts listed: {total:.0f} cm3 (the weight depends on infill; "
+        f"at 4 walls and 40% infill expect very roughly {0.75 * total * 1.27:.0f} g of PETG)."
+        + (f"  The test pieces add {tests:.0f} cm3." if tests else ""),
         "",
         "## Key dimensions",
         "",
@@ -243,6 +255,10 @@ def main(argv=None) -> int:
             results = verify.check_parts(p, names)
             if set(POLE_PARTS) <= set(names):
                 results += verify.check_collet(p) + verify.check_pole_clamp(p)
+            if {"fit_test_ear", "fit_test_lug"} <= set(names):
+                results += verify.check_joint_test(p)
+            if "fit_test_cradle" in names:
+                results += verify.check_cradle_test(p)
             for r in results:
                 log(r.line())
         else:

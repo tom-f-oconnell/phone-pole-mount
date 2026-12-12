@@ -5,6 +5,8 @@ import pytest
 
 from polemount import assembly as A
 from polemount import base, checks, phone, verify
+from polemount.geom import cyl_x
+from polemount.joint import JOINT
 from polemount.params import Params
 
 
@@ -39,6 +41,23 @@ def test_camera_sees_no_mount(default_params):
     # and the margin is real, not a rounding accident
     for angle, _ in verify.camera_angles(default_params).values():
         assert angle > default_params.preview.camera_half_fov + 3.0
+
+
+@pytest.mark.slow
+def test_test_pieces_match_the_parts_they_stand_for(default_params):
+    p = default_params
+    _assert_all(verify.check_joint_test(p) + verify.check_cradle_test(p))
+    ear = A.part(p, "fit_test_ear")
+    assert checks.overlap_volume(ear, A.part(p, "pole_base")) == pytest.approx(ear.volume, rel=1e-3)
+    # Around the tilt axis the test lug is the brush holder's lug.
+    j = JOINT
+    disc = cyl_x(j.lug_r, j.lug_x0 - 2.0, j.lug_x1)
+    lug, holder = A.part(p, "fit_test_lug") & disc, A.part(p, "brush_holder") & disc
+    assert checks.overlap_volume(lug, holder) == pytest.approx(lug.volume, rel=1e-3)
+    assert lug.volume == pytest.approx(holder.volume, rel=1e-3)
+    # The cradle test piece has room for the whole jaw on the hooked spine.
+    c = phone.cradle(p)
+    assert c.x_gap0 - c.x_test0 >= phone.JAW_BODY + c.lip
 
 
 @pytest.mark.slow
@@ -89,11 +108,12 @@ def test_other_parameter_corners(overrides):
         for key, value in values.items():
             setattr(getattr(p, section), key, value)
     p.validate()
-    names = ["phone_frame", "phone_jaw", "phone_screw"] if "phone" in overrides or "fit" in overrides else []
+    names = ["phone_frame", "phone_jaw", "phone_screw", "fit_test_cradle"] if "phone" in overrides or "fit" in overrides else []
     names += ["brush_holder", "brush_screw"] if "brush" in overrides or "fit" in overrides else []
     _assert_all(verify.check_parts(p, names))
     if "phone" in overrides or "fit" in overrides:
         _assert_all(verify.check_clamp_travel(p))
+        _assert_all(verify.check_cradle_test(p))
     if "brush" in overrides or "fit" in overrides:
         group = A.brush_group(p, 0.0, with_brush=False)
         assert not checks.interferences(group)

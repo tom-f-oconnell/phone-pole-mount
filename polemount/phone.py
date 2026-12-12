@@ -70,6 +70,16 @@ class Cradle:
     def zc(self) -> float:
         return self.jaw_w / 2
 
+    @property
+    def x_hook0(self) -> float:
+        """Where the spine's hooked back corners start."""
+        return self.open_min - 1.0
+
+    @property
+    def x_test0(self) -> float:
+        """Where fit_test_cradle is cut off: room for the whole jaw on the hooks."""
+        return max(self.x_gap0 - JAW_BODY - self.lip - 5.0, self.x_hook0)
+
     def opening(self, width: float, thickness: float) -> float:
         """Groove-floor distance when clamping a phone of this size."""
         return width + max(thickness - V_FLOOR, 0.0)
@@ -193,11 +203,10 @@ def frame(p: Params):
 
     # Chamfered back corners for the moving jaw's skirts to hook under, and
     # the gap where the jaw is dropped onto the spine.
-    x_ch0 = c.open_min - 1.0
     for zs, sgn in ((0.0, 1.0), (w, -1.0)):
         body = body - prism_yz(
             [(-SPINE_T - 1, zs - sgn), (-SPINE_T - 1, zs + sgn * (HOOK + 1)), (-SPINE_T + HOOK + 1, zs - sgn)],
-            x_ch0,
+            c.x_hook0,
             c.x_tower0,
         )
     g = HOOK + 2 * p.fit.slide_clearance
@@ -221,6 +230,19 @@ def frame(p: Params):
     if p.phone.grip_ridges:
         body = body + _groove_ridges(c, 0, w, mirror=False)
     return body
+
+
+def fit_test_cradle(p: Params, frame_shape=None):
+    """The screw end of the frame: tower, drop-in gap and a stub of spine.
+
+    Printed the way the frame is, it tries the tower thread, the jaw sliding
+    and hooking on the spine, and the jaw following the screw (with the real
+    jaw and screw) before the whole frame is printed.  ``frame_shape`` is the
+    already built frame, if there is one.
+    """
+    c = cradle(p)
+    body = frame(p) if frame_shape is None else frame_shape
+    return body & box(c.x_test0, c.x_tower1 + 1, -SPINE_T - 1, c.y_tower + 1, -1, c.jaw_w + 1)
 
 
 def jaw_width_total(p: Params) -> float:

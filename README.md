@@ -18,8 +18,8 @@ whatever pole you have (10 to 60 mm).
 
 > **Status: designed and checked in software, not yet printed.** The geometry
 > checks below all pass, but no physical copy has been made, so treat the
-> first print as a prototype. Print `fit_test_nut` and one `brush_screw`
-> first (ten minutes) to tune the thread fit for your printer.
+> first print as a prototype. Print the [test pieces](#test-pieces-first)
+> first to check every fit on your printer before the big parts.
 
 ## Quick start
 
@@ -136,11 +136,36 @@ infill**, 5 top and bottom layers. No part needs supports.
 | `brush_holder` | lug side down | The sleeve roof is a 14 mm bridge. |
 
 The STL files are already in these orientations. One full kit is about
-265 cm3 of solid volume, roughly 250 g of PETG at the settings above.
+260 cm3 of solid volume, roughly 250 g of PETG at the settings above.
 
-**Thread fit first.** Print `fit_test_nut` and one `brush_screw`. The screw
-should run in by hand with slight drag. Binding: raise `fit.thread_clearance`
-by 0.05 and rebuild. Loose and rattling: lower it.
+### Test pieces first
+
+Four small test pieces try each fit with the real parts that go in it (which
+you then keep for the kit). Each prints the way the part it copies does, and
+none depends on the pole, so they can be printed before you measure it.
+`out/preview_fit_tests.png` shows the two bigger ones put together. After
+changing a setting, rebuild and reprint the test piece.
+
+- **`fit_test_nut` with one `brush_screw`.** The screw runs in by hand with
+  slight drag. Binding: raise `fit.thread_clearance` by 0.05. Rattling: lower
+  it.
+- **`tilt_knob` on `tilt_bolt`.** The knob runs the whole length of the bolt.
+  The bolt prints lying down, so its thread is rougher than the screws'. If
+  only this pair binds, run the knob on and off a few times or file the
+  bolt's underside, since `fit.thread_clearance` changes every thread.
+- **`fit_test_cradle`** (the screw end of `phone_frame`) **with `phone_jaw`
+  and `phone_screw`.** The screw turns freely in the tower, the jaw drops on
+  at the gap next to the tower, slides along the spine without binding or
+  rocking, and follows the screw both ways. Screw binds: raise
+  `fit.thread_clearance`. Jaw binds: raise `fit.slide_clearance` by 0.05;
+  jaw rocks: lower it.
+- **`fit_test_ear`** (the ear of `pole_base`) **and `fit_test_lug` on
+  `tilt_bolt` and `tilt_knob`.** The bolt passes through both holes and its
+  head drops into the pocket; the teeth seat fully, and with the knob hand
+  tight the lever cannot be forced over a tooth. Bolt tight in a hole: raise
+  `fit.hole_clearance`. Head or teeth do not seat: trim any first-layer lip
+  off the bolt head and the ear's toothed face. The ear stands on a narrow
+  edge like the base: use a brim.
 
 ## Assembly
 
@@ -182,8 +207,8 @@ by 0.05 and rebuild. Loose and rattling: lower it.
   steeper than 45 degrees apart from the underside of the lying bolt's
   thread, and no bridge longer than 30 mm.
 - Assembled, no part passes through another, in landscape, portrait and
-  brush configurations. This includes every thread (they are modelled in
-  phase) and the joint teeth.
+  brush configurations, or in the test pieces put together. This includes
+  every thread (they are modelled in phase) and the joint teeth.
 - The clamp runs clear from the narrowest to the widest phone and at its
   assembly position; the heads swing through plus and minus 90 degrees.
 - The camera's view is clear of mount and pole at level.

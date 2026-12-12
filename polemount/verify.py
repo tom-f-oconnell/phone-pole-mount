@@ -193,9 +193,35 @@ def check_pole_clamp(p: Params) -> list[Result]:
     return [Result("no interference, pole clamp", not bad, _fmt(bad))]
 
 
+def check_joint_test(p: Params) -> list[Result]:
+    """The ear and lug test pieces go together on the real bolt and knob."""
+    bad = checks.interferences(A.joint_test_group(p))
+    return [Result("no interference, joint test pieces", not bad, _fmt(bad))]
+
+
+def check_cradle_test(p: Params) -> list[Result]:
+    """The real jaw and screw run on the cradle test piece, gap to far end."""
+    c = phone.cradle(p)
+    out = []
+    for label, opening in (("assembly gap", c.x_gap0 + 0.5), ("far end", c.x_test0 + c.lip)):
+        bad = checks.interferences(A.cradle_test_group(p, opening))
+        out.append(Result(f"cradle test piece runs clear, {label}", not bad, _fmt(bad)))
+    return out
+
+
 def run(p: Params, sweep: bool = False, log=print) -> list[Result]:
     results: list[Result] = []
-    for stage in (check_parts, check_collet, check_fit, check_clamp_travel, lambda q: check_tilt(q, sweep), check_camera):
+    stages = (
+        check_parts,
+        check_collet,
+        check_fit,
+        check_clamp_travel,
+        lambda q: check_tilt(q, sweep),
+        check_camera,
+        check_joint_test,
+        check_cradle_test,
+    )
+    for stage in stages:
         for r in stage(p):
             results.append(r)
             log(r.line())
