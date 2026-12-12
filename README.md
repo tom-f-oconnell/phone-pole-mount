@@ -44,6 +44,10 @@ A build takes about four minutes and writes to `out/`:
 Only `pole_base_d<D>` and `collet_nut_d<D>` depend on the pole, so a second
 pole needs just those two: `make POLE_D=19 ARGS="--only pole_base,collet_nut"`.
 
+`make` only builds again when `params.toml`, the code, `POLE_D` or `ARGS`
+changed since the last successful build; otherwise it just says `out/ is up
+to date`. `make clean` deletes `out/`, so the next `make` starts over.
+
 ## Parameters
 
 Edit [`params.toml`](params.toml) and run `make`, or override single values:

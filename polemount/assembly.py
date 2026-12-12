@@ -59,8 +59,14 @@ def _params_from_key(key: str) -> Params:
 
 
 def part(p: Params, name: str):
-    """A printed part in the frame its module models it in (cached)."""
-    return _built(name, json.dumps(p.as_dict(), sort_keys=True))
+    """A printed part in the frame its module models it in (cached).
+
+    The [preview] values never change a part, so they are left out of the
+    cache key: the checks that move the preview phone reuse the same parts.
+    """
+    values = p.as_dict()
+    del values["preview"]
+    return _built(name, json.dumps(values, sort_keys=True))
 
 
 PART_NAMES = (
