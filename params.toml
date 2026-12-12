@@ -1,7 +1,7 @@
 # Parameters for the pole mounts.  All lengths in millimetres.
 # Edit, then run `make` (or `make POLE_D=32` to override just the pole).
 # Every value can also be overridden on the command line:
-#   .venv/bin/python -m polemount.build --set phone.width_max=90
+#   venv/bin/python -m polemount.build --set phone.width_max=90
 
 [pole]
 # Outside diameter of the pole end the mount slips over.  Measure with

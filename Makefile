@@ -4,7 +4,7 @@
 # make test         run the test suite (a few minutes)
 # make clean        delete the generated models
 
-PY     := .venv/bin/python
+PY     := venv/bin/python
 POLE_D ?=
 ARGS   ?=
 
@@ -12,9 +12,9 @@ ARGS   ?=
 
 all: build
 
-setup: .venv/.ready
+setup: venv/.ready
 
-.venv/.ready: requirements.txt setup.sh
+venv/.ready: requirements.txt setup.sh
 	./setup.sh
 	touch $@
 

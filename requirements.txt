@@ -1,4 +1,4 @@
-# Everything is free software from PyPI; ./setup.sh installs it into .venv.
+# Everything is free software from PyPI; ./setup.sh installs it into venv.
 # build123d (Apache-2.0) is the CAD library; it drives the OpenCascade
 # geometry kernel (LGPL-2.1), shipped as the cadquery-ocp wheels.
 build123d==0.13.0

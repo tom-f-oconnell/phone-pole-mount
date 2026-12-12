@@ -24,12 +24,12 @@ whatever pole you have (10 to 60 mm).
 ## Quick start
 
 ```sh
-make                 # first run sets up .venv, then builds everything for a 25 mm pole
+make                 # first run sets up venv, then builds everything for a 25 mm pole
 make POLE_D=32       # the same for a 32 mm pole
 ```
 
-Needs Python 3.11 to 3.13 and `make`; nothing else is installed system-wide.
-`./setup.sh` creates `.venv` and installs the pinned, free toolchain from
+Needs Python 3.11 to 3.14 and `make`; nothing else is installed system-wide.
+`./setup.sh` creates `venv` and installs the pinned, free toolchain from
 PyPI: [build123d](https://github.com/gumyr/build123d) (Apache-2.0) on the
 OpenCascade kernel (LGPL), plus bd_warehouse, numpy, scipy and pillow.
 
