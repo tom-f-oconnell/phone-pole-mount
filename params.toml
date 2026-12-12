@@ -1,0 +1,58 @@
+# Parameters for the pole mounts.  All lengths in millimetres.
+# Edit, then run `make` (or `make POLE_D=32` to override just the pole).
+# Every value can also be overridden on the command line:
+#   .venv/bin/python -m polemount.build --set phone.width_max=90
+
+[pole]
+# Outside diameter of the pole end the mount slips over.  Measure with
+# calipers; supported range 10 to 60.  Only pole_base and collet_nut depend
+# on this, so a second pole only needs those two parts reprinted.
+diameter = 25.0
+# Radial gap between pole and socket before the collet nut is tightened.
+clearance = 0.3
+
+[fit]
+# Radial gap in every printed thread.  Print fit_test_nut and one
+# brush_screw first: if the screw binds, raise this by 0.05; if it rattles,
+# lower it.
+thread_clearance = 0.35
+# Gap per side where the phone jaw slides on its rail.
+slide_clearance = 0.25
+# Radial gap of the plain holes the tilt bolt passes through.
+hole_clearance = 0.5
+
+[phone]
+# Narrowest and widest phone the clamp must take, measured with the case on.
+width_min = 58.0
+width_max = 84.0
+# Thickest phone, with the case on.
+thickness_max = 13.0
+# Length of phone edge each jaw covers.
+jaw_width = 36.0
+# Small ridges on the jaw faces that stop the phone sliding along the jaws.
+grip_ridges = true
+# Tilt lugs on the cradle: "both" (one part does landscape and portrait),
+# or "landscape" / "portrait" alone for a smaller, tidier part.
+lugs = "both"
+
+[brush]
+# Largest cross-section of the brush handle where the mount grips it.
+handle_width = 22.0
+handle_thickness = 13.0
+# How much of the handle the mount swallows (50 to 90).
+grip_length = 55.0
+
+[preview]
+# Only used for the pictures and the camera-clearance check; these never
+# change a printed part.
+phone_width = 76.0
+phone_height = 160.0
+phone_thickness = 10.0
+# Rear camera lens position, from the top edge and from the nearer side edge.
+camera_from_top = 22.0
+camera_from_side = 22.0
+# Half angle of the widest lens to keep clear (60 = a 120 degree ultra-wide).
+camera_half_fov = 60.0
+brush_length = 180.0
+# Portrait only: where along the phone the jaws sit (0 = top, 1 = bottom).
+portrait_grip = 0.58

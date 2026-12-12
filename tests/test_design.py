@@ -1,0 +1,126 @@
+"""Whole-design checks.  The slow ones build every part and assembly."""
+
+import numpy as np
+import pytest
+
+from polemount import assembly as A
+from polemount import base, checks, phone, verify
+from polemount.params import Params
+
+
+def _assert_all(results):
+    failed = [r.line() for r in results if not r.ok]
+    assert not failed, "\n".join(failed)
+
+
+@pytest.mark.slow
+def test_every_part_is_one_printable_watertight_solid(default_params):
+    _assert_all(verify.check_parts(default_params))
+
+
+@pytest.mark.slow
+def test_assemblies_do_not_interfere(default_params):
+    _assert_all(verify.check_fit(default_params))
+
+
+@pytest.mark.slow
+def test_clamp_travel(default_params):
+    _assert_all(verify.check_clamp_travel(default_params))
+
+
+@pytest.mark.slow
+def test_tilt_range(default_params):
+    _assert_all(verify.check_tilt(default_params))
+
+
+@pytest.mark.slow
+def test_camera_sees_no_mount(default_params):
+    _assert_all(verify.check_camera(default_params))
+    # and the margin is real, not a rounding accident
+    for angle, _ in verify.camera_angles(default_params).values():
+        assert angle > default_params.preview.camera_half_fov + 3.0
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("diameter", [10.0, 19.0, 32.0, 60.0])
+def test_pole_clamp_scales_with_the_pole(diameter):
+    p = Params()
+    p.pole.diameter = diameter
+    p.validate()
+    _assert_all(verify.check_parts(p, ["pole_base", "collet_nut"]))
+    _assert_all(verify.check_collet(p))
+    assert not checks.interferences(A.base_group(p, 60.0))
+    s = base.socket(p)
+    assert s.r_bore - s.r_pole == pytest.approx(p.pole.clearance)
+    assert s.wall >= 4.0 and s.depth >= 40.0
+
+
+def test_collet_dimensions_grow_smoothly():
+    """No jumps in the derived sizes anywhere in the supported range."""
+    prev = None
+    for d in np.arange(10.0, 60.01, 0.5):
+        p = Params()
+        p.pole.diameter = float(d)
+        s = base.socket(p.validate())
+        base.nut_length(s, p)  # raises if the nut geometry does not close
+        row = np.array([s.wall, s.finger_len, s.finger_t, s.depth, s.r_neck, s.height])
+        if prev is not None:
+            assert np.all(np.abs(row - prev) < 2.5), f"jump at {d} mm: {prev} -> {row}"
+            assert np.all(row >= prev - 1e-9), f"something shrinks as the pole grows at {d} mm"
+        prev = row
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"phone": {"width_min": 45.0, "width_max": 70.0, "thickness_max": 8.0}},
+        {"phone": {"width_min": 70.0, "width_max": 110.0, "thickness_max": 18.0, "jaw_width": 50.0}},
+        {"phone": {"lugs": "landscape"}},
+        {"phone": {"lugs": "portrait", "grip_ridges": False}},
+        {"brush": {"handle_width": 12.0, "handle_thickness": 7.0, "grip_length": 50.0}},
+        {"brush": {"handle_width": 40.0, "handle_thickness": 25.0, "grip_length": 90.0}},
+        {"fit": {"thread_clearance": 0.2, "slide_clearance": 0.1, "hole_clearance": 0.3}},
+    ],
+)
+def test_other_parameter_corners(overrides):
+    p = Params()
+    for section, values in overrides.items():
+        for key, value in values.items():
+            setattr(getattr(p, section), key, value)
+    p.validate()
+    names = ["phone_frame", "phone_jaw", "phone_screw"] if "phone" in overrides or "fit" in overrides else []
+    names += ["brush_holder", "brush_screw"] if "brush" in overrides or "fit" in overrides else []
+    _assert_all(verify.check_parts(p, names))
+    if "phone" in overrides or "fit" in overrides:
+        _assert_all(verify.check_clamp_travel(p))
+    if "brush" in overrides or "fit" in overrides:
+        group = A.brush_group(p, 0.0, with_brush=False)
+        assert not checks.interferences(group)
+        narrow = p.brush.handle_width - 8.0
+        from polemount import brush
+
+        screws = [A.Placed(f"s{k}", brush.screw_pose(p, k, narrow) * A.part(p, "brush_screw"), "screw") for k in (0, 1)]
+        assert not checks.interferences([group[0]] + screws)
+
+
+def test_phone_range_matches_parameters(default_params):
+    c = phone.cradle(default_params)
+    ph = default_params.phone
+    assert c.opening(ph.width_min, 7.0) >= c.open_min
+    assert c.opening(ph.width_max, ph.thickness_max) <= c.open_max
+    # thickest phone still clears the spine behind it
+    assert c.phone_back_y(ph.thickness_max) >= 2.0
+
+
+@pytest.mark.slow
+def test_stl_files_round_trip(default_params, tmp_path):
+    for name in ("phone_jaw", "tilt_knob"):
+        shape = A.print_pose(default_params, name)
+        v, t = checks.print_mesh(shape)
+        path = tmp_path / f"{name}.stl"
+        checks.write_stl(path, v, t)
+        v2, t2 = checks.welded(*checks.read_stl(path), tolerance=1e-4)
+        assert checks.edge_counts(t2) == (0, 0)
+        assert checks.mesh_volume(v2, t2) == pytest.approx(shape.volume, rel=0.01)
+        assert v2[:, 2].min() == pytest.approx(0.0, abs=1e-4)  # sits on the bed

@@ -1,0 +1,11 @@
+# Everything is free software from PyPI; ./setup.sh installs it into .venv.
+# build123d (Apache-2.0) is the CAD library; it drives the OpenCascade
+# geometry kernel (LGPL-2.1), shipped as the cadquery-ocp wheels.
+build123d==0.13.0
+bd_warehouse==0.4.0      # printable screw threads for build123d
+cadquery-ocp-novtk==8.0.1.1.0
+cadquery-ocp-proxy==8.0.1.1.0
+numpy==2.5.5
+scipy==1.18.1
+pillow==13.0.0           # preview pictures
+pytest==9.2.0            # test suite

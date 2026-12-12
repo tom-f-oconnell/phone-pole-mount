@@ -1,0 +1,217 @@
+# Pole mounts: phone camera and climbing brush
+
+Two fully 3D-printed heads for the end of a pole, and one printed clamp that
+takes either of them:
+
+- a **phone cradle**, to photograph or film from high up, with the rear
+  camera well clear of the mount and the screen, buttons and charging port
+  left usable;
+- a **brush holder**, to scrub holds you cannot reach.
+
+There is no metal in it: every thread, bolt, knob and spring-less clamp is
+printed. Everything is generated from code, so the clamp is rebuilt to fit
+whatever pole you have (10 to 60 mm).
+
+| Phone, landscape | Phone, portrait | Brush |
+|---|---|---|
+| ![landscape](docs/preview_phone_landscape.png) | ![portrait](docs/preview_phone_portrait.png) | ![brush](docs/preview_brush.png) |
+
+> **Status: designed and checked in software, not yet printed.** The geometry
+> checks below all pass, but no physical copy has been made, so treat the
+> first print as a prototype. Print `fit_test_nut` and one `brush_screw`
+> first (ten minutes) to tune the thread fit for your printer.
+
+## Quick start
+
+```sh
+make                 # first run sets up .venv, then builds everything for a 25 mm pole
+make POLE_D=32       # the same for a 32 mm pole
+```
+
+Needs Python 3.11 to 3.13 and `make`; nothing else is installed system-wide.
+`./setup.sh` creates `.venv` and installs the pinned, free toolchain from
+PyPI: [build123d](https://github.com/gumyr/build123d) (Apache-2.0) on the
+OpenCascade kernel (LGPL), plus bd_warehouse, numpy, scipy and pillow.
+
+A build takes about four minutes and writes to `out/`:
+
+- one `.stl` (for the slicer) and one `.step` (for CAD) per part, already
+  turned the way up it should be printed;
+- `report.md`: part list, sizes, key dimensions, camera clearance, and the
+  result of every design check;
+- `preview_*.png`: pictures of the assembled mounts and of the print plate.
+
+Only `pole_base_d<D>` and `collet_nut_d<D>` depend on the pole, so a second
+pole needs just those two: `make POLE_D=19 ARGS="--only pole_base,collet_nut"`.
+
+## Parameters
+
+Edit [`params.toml`](params.toml) and run `make`, or override single values:
+
+```sh
+make ARGS="--set phone.width_max=90 --set brush.handle_width=25"
+```
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `pole.diameter` | 25 | Outside diameter of the pole end, 10 to 60 mm. The collet takes up poles about 1.5 mm thinner to 0.5 mm thicker than this. |
+| `phone.width_min` / `width_max` | 58 / 84 | Phone width range, case on. |
+| `phone.thickness_max` | 13 | Thickest phone, case on. |
+| `phone.lugs` | `both` | `both` gives one cradle for landscape and portrait; `landscape` or `portrait` alone gives a smaller part. |
+| `brush.handle_width` / `handle_thickness` | 22 / 13 | Largest cross-section of the brush handle where it is gripped. The screws take up to 10 mm of slack in width. |
+| `brush.grip_length` | 55 | How much handle goes into the holder. |
+| `fit.thread_clearance` | 0.35 | Radial gap in all threads. Tune with the fit test. |
+
+The file lists the rest (clearances, jaw width, preview phone). Values
+outside the supported ranges are rejected with a message, not built wrong.
+
+## How it works
+
+![print plate](docs/preview_print_plate.png)
+
+**Pole clamp** (`pole_base`, `collet_nut`). The pole end goes 40 mm or more
+into a socket and stops against its closed end, so pushing on the pole pushes
+straight on the mount. The lower part of the socket is slit into fingers; a
+large nut screws up the outside and its internal cone squeezes the fingers
+onto the pole, like a cable gland. Wall thickness, thread, finger count and
+depth are all derived from the pole diameter.
+
+![section](docs/preview_collet_section.png)
+
+**Tilt joint** (`tilt_bolt`, `tilt_knob`). The base ends in an ear, each head
+in a lug. Their faces carry 24 radial teeth, so a head locks positively every
+15 degrees and cannot creep under load. Back the knob off two millimetres,
+re-index, tighten. The bolt is a flat bar with thread on two sides: it prints
+lying down, with its layers running along its length, which is the strong
+direction for a part in tension.
+
+**Phone cradle** (`phone_frame`, `phone_jaw`, `phone_screw`). A C-shaped
+frame with one fixed and one screw-driven jaw grips the phone by its two long
+edges. The jaws are V grooves: they centre the phone whatever its thickness,
+touch only the corners of its edges (not the side buttons), and reach about
+3 mm over the screen along 36 mm of each edge. The moving jaw
+wraps the frame's spine and hooks under it, and is captive on the screw, so
+it follows the screw both ways and cannot fall off. The frame has two lugs:
+
+- *landscape*: the lug below the fixed jaw; the phone sits level above the
+  pole. Put the camera end on the side away from the other (portrait) lug.
+- *portrait*: the lug behind the spine; the phone stands upright in front of
+  the pole.
+
+**Brush holder** (`brush_holder`, 2 x `brush_screw`). The handle slides into
+a closed-bottom sleeve. Scrubbing forces go into the sleeve's two wide walls
+and the tilt teeth; the two thumbscrews only pinch the handle sideways
+against a row of barbs so it cannot work out.
+
+## Camera clearance
+
+With the preview phone (lens 22 mm in from the corner), the nearest part of
+the mount is 66 degrees off the lens axis in landscape and 67 in portrait. A
+0.5x ultra-wide sees out to about 60 degrees corner to corner, so at level
+the picture is clear on every lens. Tilting the phone to look down swings the
+pole toward the view: it stays out of an ultra-wide picture up to about 30
+degrees of tilt, out of the main lens up to about 45, and at 60 or more the
+far end of the pole (and you) are in the lower part of the frame. That is
+geometry, not something a mount can change. `out/report.md` has the table for
+your parameters.
+
+## Printing
+
+Material: PETG is the default recommendation (tough, and layers bond well).
+PLA works for the phone parts but is brittle for the brush in cold or sun;
+ASA or nylon are fine if you have them.
+
+Settings for all parts: 0.2 mm layers, 0.4 mm nozzle, **4 to 5 walls, 40%
+infill**, 5 top and bottom layers. No part needs supports.
+
+| Part | Way up | Notes |
+|---|---|---|
+| `pole_base` | upside down, ear on the bed | Tall on a small footprint: use an 8 mm brim. |
+| `collet_nut` | threaded end down | |
+| `tilt_bolt` | lying on a flat | |
+| `tilt_knob` | flat | |
+| `phone_frame` | on its side | 177 x 59 mm footprint with both lugs (137 mm with `lugs = "portrait"`). Layers run along the clamp, which is what makes it stiff. |
+| `phone_jaw` | on its back, groove up | |
+| `phone_screw`, `brush_screw` | standing on the knob | Brim helps the tall phone screw. |
+| `brush_holder` | lug side down | The sleeve roof is a 14 mm bridge. |
+
+The STL files are already in these orientations. One full kit is about
+265 cm3 of solid volume, roughly 250 g of PETG at the settings above.
+
+**Thread fit first.** Print `fit_test_nut` and one `brush_screw`. The screw
+should run in by hand with slight drag. Binding: raise `fit.thread_clearance`
+by 0.05 and rebuild. Loose and rattling: lower it.
+
+## Assembly
+
+1. **Base.** Push the tilt bolt through the ear from the pocket side so its
+   flat head drops into the pocket.
+2. **Phone cradle.** Screw `phone_screw` through the tower from outside
+   until its tip shows inside. Drop the jaw onto the spine in the gap next to
+   the tower so its slot goes over the screw tip, then turn the screw to draw
+   the jaw onto the spine.
+3. **Brush holder.** Start the two thumbscrews in their bosses, slide the
+   handle in bristle side as you want it, tighten both.
+4. **Head on base.** Put the head's lug over the bolt against the ear's
+   teeth at the angle you want and tighten the knob.
+5. **On the pole.** Slip the nut onto the pole (thread end up), push the pole
+   into the socket until it stops, tighten the nut by hand.
+
+## Using it
+
+- **Phone.** Open the jaw, seat one phone edge in the fixed jaw, close the
+  screw until the phone is firm. Keep the jaws off the side buttons. Start
+  your video or auto-capture app before raising the pole. The frame has a
+  hole next to the tower: tie a cord from it to the phone case as a backup.
+- **Portrait tilt.** With the jaws near the middle of the phone it tilts
+  freely to look down. To look up, slide the phone up in the jaws first so
+  its lower end clears the base.
+- **Brush.** 30 degrees of tilt toward the bristles suits holds above you;
+  0 degrees turns the brush into an extension of the pole.
+- **Twisting.** A collet on a smooth round pole resists twisting by friction
+  only. Hard sideways scrubbing with a tilted brush can turn the mount on the
+  pole. If it does, wrap one turn of cloth tape round the pole end.
+
+## What was checked, and what was not
+
+`make` runs these on every build and fails if any does not hold;
+`make test` runs them over the parameter range (about five minutes).
+
+- Every part is a single watertight solid, and the STL written is that mesh.
+- Every part prints unsupported in its stated orientation: no overhang
+  steeper than 45 degrees apart from the underside of the lying bolt's
+  thread, and no bridge longer than 30 mm.
+- Assembled, no part passes through another, in landscape, portrait and
+  brush configurations. This includes every thread (they are modelled in
+  phase) and the joint teeth.
+- The clamp runs clear from the narrowest to the widest phone and at its
+  assembly position; the heads swing through plus and minus 90 degrees.
+- The camera's view is clear of mount and pole at level.
+- The pole clamp builds and passes the above for poles from 10 to 60 mm.
+
+Not checked, because it needs a print: actual thread and sliding fits on
+your printer, grip on your pole, stiffness and strength. The wall and
+section sizes come from simple beam estimates (a 40 N scrub load at the
+bristles, aiming for stresses around a quarter of PETG's layer-bond strength
+before stress concentrations); they are not a substitute for trying it.
+
+## Layout
+
+```
+params.toml          what you edit
+setup.sh, Makefile   toolchain setup and build entry points
+polemount/
+  params.py          parameter definitions, ranges, loading
+  threads.py         printable 45-degree threads
+  joint.py           tilt joint teeth, bolt, knob, thumbscrews
+  base.py            pole socket, collet nut
+  phone.py           cradle frame, jaw, clamp screw
+  brush.py           brush holder
+  assembly.py        parts placed as in use, print orientations
+  checks.py          interference, mesh, overhang and camera measurements
+  verify.py          the check list run on each build
+  render.py          dependency-free preview renderer
+  build.py           command line
+tests/               pytest suite
+docs/                pictures used on this page (default parameters)
+```
