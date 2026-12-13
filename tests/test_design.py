@@ -117,10 +117,10 @@ def test_other_parameter_corners(overrides):
     if "brush" in overrides or "fit" in overrides:
         group = A.brush_group(p, 0.0, with_brush=False)
         assert not checks.interferences(group)
-        narrow = p.brush.handle_width - 8.0
+        thin = max(2.0, p.brush.handle_thickness - 8.0)
         from polemount import brush
 
-        screws = [A.Placed(f"s{k}", brush.screw_pose(p, k, narrow) * A.part(p, "brush_screw"), "screw") for k in (0, 1)]
+        screws = [A.Placed(f"s{k}", brush.screw_pose(p, k, thin) * A.part(p, "brush_screw"), "screw") for k in (0, 1)]
         assert not checks.interferences([group[0]] + screws)
 
 

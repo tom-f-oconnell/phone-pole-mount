@@ -233,9 +233,9 @@ def brush_dummy(p: Params):
     h = brush.holder_dims(p)
     b = p.brush
     w, t, length = b.handle_width, b.handle_thickness, p.preview.brush_length
-    x1 = h.x_wall - brush.BARB
-    handle = box(x1 - w, x1, -t / 2, t / 2, h.z_floor, h.z_floor + length)
-    bristles = box(x1 - w + 1, x1 - 1, t / 2, t / 2 + 24, h.z_floor + length - 48, h.z_floor + length - 4)
+    y1 = h.y_wall - brush.BARB  # pressed onto the barbs, bristles away from the screws
+    handle = box(h.xc - w / 2, h.xc + w / 2, y1 - t, y1, h.z_floor, h.z_floor + length)
+    bristles = box(h.xc - w / 2 + 1, h.xc + w / 2 - 1, y1, y1 + 24, h.z_floor + length - 48, h.z_floor + length - 4)
     return handle, bristles
 
 
@@ -385,7 +385,7 @@ PRINT_NOTE = {
     "phone_frame": "on its side: the long C profile flat on the bed",
     "phone_jaw": "standing on its back face, groove up",
     "phone_screw": "standing on its knob",
-    "brush_holder": "lying on the lug side, teeth and screw bosses up",
+    "brush_holder": "lying on the lug side, teeth up",
     "brush_screw": "standing on its knob",
     "fit_test_nut": "flat (test piece: for one brush_screw)",
     "fit_test_cradle": "on its side, like phone_frame (test piece: for phone_jaw and phone_screw)",

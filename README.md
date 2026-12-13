@@ -76,7 +76,7 @@ make ARGS="--set phone.width_max=90 --set brush.handle_width=25"
 | `phone.width_min` / `width_max` | 58 / 84 | Phone width range, case on. |
 | `phone.thickness_max` | 13 | Thickest phone, case on. |
 | `phone.lugs` | `both` | `both` gives one cradle for landscape and portrait; `landscape` or `portrait` alone gives a smaller part. |
-| `brush.handle_width` / `handle_thickness` | 22 / 13 | Largest cross-section of the brush handle where it is gripped. The screws take up to 10 mm of slack in width. |
+| `brush.handle_width` / `handle_thickness` | 22 / 13 | Largest cross-section of the brush handle where it is gripped. The screws take up to 10 mm of slack in thickness. |
 | `brush.grip_length` | 55 | How much handle goes into the holder. |
 | `painter.thread_diameter` / `thread_pitch` | 19.05 / 5.08 | The painter's pole tip's thread: 3/4"-5 Acme on US poles. |
 | `painter.clearance` | 0.4 | Gap in the painter's pole thread. Tune with `fit_test_painter`. |
@@ -122,9 +122,11 @@ it follows the screw both ways and cannot fall off. The frame has two lugs:
   the pole.
 
 **Brush holder** (`brush_holder`, 2 x `brush_screw`). The handle slides into
-a closed-bottom sleeve. Scrubbing forces go into the sleeve's two wide walls
-and the tilt teeth; the two thumbscrews only pinch the handle sideways
-against a row of barbs so it cannot work out.
+a closed-bottom sleeve, bristles facing away from the two thumbscrews. The
+screws come in through the back wall, where they stay off the rock, and
+press the handle's broad back face against a row of barbs on the front
+wall. So the handle sits tight in the direction scrubbing pushes it, and
+cannot work its way out.
 
 ### Painter's pole
 
@@ -238,7 +240,7 @@ print faintly or not at all; the jaws hold the phone without them.
 | `phone_frame` | on its side | 177 x 59 mm footprint with both lugs (137 mm with `lugs = "portrait"`). Layers run along the clamp, which is what makes it stiff. |
 | `phone_jaw` | on its back, groove up | |
 | `phone_screw`, `brush_screw` | standing on the knob | Brim helps the tall phone screw. |
-| `brush_holder` | lug side down | The sleeve roof is a 14 mm bridge. |
+| `brush_holder` | lug side down | The sleeve roof is a 14 mm bridge. The screw holes print sideways, like the phone tower's. |
 | `painter_base` | upside down, ear on the bed | Like the pole base: 8 mm brim. |
 | `stick_clamp`, `stick_clamp_cap` | standing on the flat bottom | The screw holes print sideways, like the phone tower's. |
 | `stick_screw` | standing on its knob | 5 mm brim. |
@@ -272,7 +274,8 @@ changing a setting, rebuild and reprint the test piece.
   at the gap next to the tower, slides along the spine without binding or
   rocking, and follows the screw both ways. Screw binds: raise
   `fit.thread_clearance`. Jaw binds: raise `fit.slide_clearance` by 0.05;
-  jaw rocks: lower it.
+  jaw rocks: lower it. The brush holder's screw holes are made like the
+  tower's, so this tests them too.
 - **`fit_test_ear`** (the ear of `pole_base`) **and `fit_test_lug` on
   `tilt_bolt` and `tilt_knob`.** The bolt passes through both holes and its
   head drops into the pocket; the teeth seat fully, and with the knob hand
@@ -295,7 +298,7 @@ changing a setting, rebuild and reprint the test piece.
    the tower so its slot goes over the screw tip, then turn the screw to draw
    the jaw onto the spine.
 3. **Brush holder.** Start the two thumbscrews in their bosses, slide the
-   handle in bristle side as you want it, tighten both.
+   handle in with its bristles facing away from them, tighten both.
 4. **Head on base.** Put the head's lug over the bolt against the ear's
    teeth at the angle you want and tighten the knob.
 5. **On the pole.** Slip the nut onto the pole (thread end up), push the pole
