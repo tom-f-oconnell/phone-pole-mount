@@ -115,6 +115,11 @@ def render(
         ln = np.linalg.norm(n, axis=1)
         keep = ln > 1e-12
         tri, n = tri[keep], n[keep] / ln[keep, None]
+        if clip is None:
+            # The meshes are closed solids, so a triangle facing away is always
+            # hidden behind one facing the viewer (unless a section opens them).
+            front = n @ d < 0
+            tri, n = tri[front], n[front]
         side = None
         if clip is not None:
             side = (tri - np.asarray(clip[0], float)) @ np.asarray(clip[1], float)
