@@ -74,12 +74,25 @@ class Preview:
 
 
 @dataclass
+class Printer:
+    """Only used to lay out the print plates; never changes a part."""
+
+    #: Bed size and the tallest part it can print (an Original Prusa i3 MK3S).
+    bed_x: float = 250.0
+    bed_y: float = 210.0
+    bed_z: float = 210.0
+    #: Nozzle diameter; sets how many walls the plates ask for (about 2 mm).
+    nozzle: float = 0.6
+
+
+@dataclass
 class Params:
     pole: Pole = field(default_factory=Pole)
     fit: Fit = field(default_factory=Fit)
     phone: Phone = field(default_factory=Phone)
     brush: Brush = field(default_factory=Brush)
     preview: Preview = field(default_factory=Preview)
+    printer: Printer = field(default_factory=Printer)
 
     # ------------------------------------------------------------------
     def validate(self) -> "Params":
@@ -101,6 +114,10 @@ class Params:
         rng("brush.handle_width", self.brush.handle_width, 10.0, 45.0)
         rng("brush.handle_thickness", self.brush.handle_thickness, 6.0, 28.0)
         rng("brush.grip_length", self.brush.grip_length, 50.0, 90.0)
+        rng("printer.bed_x", self.printer.bed_x, 120.0, 1000.0)
+        rng("printer.bed_y", self.printer.bed_y, 120.0, 1000.0)
+        rng("printer.bed_z", self.printer.bed_z, 100.0, 1000.0)
+        rng("printer.nozzle", self.printer.nozzle, 0.25, 1.2)
         return self
 
     def set(self, dotted: str, value: str) -> None:

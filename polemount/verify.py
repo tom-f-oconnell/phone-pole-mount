@@ -6,7 +6,7 @@ import copy
 from dataclasses import dataclass
 
 from . import assembly as A
-from . import base, checks, phone
+from . import base, checks, phone, plates
 from .joint import JOINT
 from .params import Params
 
@@ -209,6 +209,36 @@ def check_cradle_test(p: Params) -> list[Result]:
     return out
 
 
+def check_plates(p: Params) -> list[Result]:
+    """Every plate's parts lie on the bed, brims included, and apart."""
+    bed = p.printer
+    out = []
+    for pl in plates.plates(p):
+        boxes, problems = [], []
+        for q in plates.placed(p, pl):
+            bb = q.shape.bounding_box()
+            b = plates.BRIM.get(q.name, 0.0)
+            boxes.append((bb.min.X - b, bb.min.Y - b, bb.max.X + b, bb.max.Y + b))
+            if boxes[-1][0] < 0 or boxes[-1][1] < 0 or boxes[-1][2] > bed.bed_x or boxes[-1][3] > bed.bed_y:
+                problems.append(f"{q.name} is off the bed")
+            if bb.max.Z > bed.bed_z - 1.0:
+                problems.append(f"{q.name} is too tall")
+        gap = min(
+            (max(a[0] - b[2], b[0] - a[2], a[1] - b[3], b[1] - a[3]) for i, a in enumerate(boxes) for b in boxes[i + 1 :]),
+            default=float("inf"),
+        )
+        if gap < plates.GAP - 0.5:
+            problems.append(f"parts only {gap:.1f} mm apart")
+        out.append(
+            Result(
+                f"fits the bed, {pl.stem}",
+                not problems,
+                "; ".join(problems) or f"{len(boxes)} parts on the {bed.bed_x:g} x {bed.bed_y:g} mm bed, {gap:.0f} mm or more apart",
+            )
+        )
+    return out
+
+
 def run(p: Params, sweep: bool = False, log=print) -> list[Result]:
     results: list[Result] = []
     stages = (
@@ -220,6 +250,7 @@ def run(p: Params, sweep: bool = False, log=print) -> list[Result]:
         check_camera,
         check_joint_test,
         check_cradle_test,
+        check_plates,
     )
     for stage in stages:
         for r in stage(p):

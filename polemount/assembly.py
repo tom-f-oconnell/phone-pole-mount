@@ -61,11 +61,14 @@ def _params_from_key(key: str) -> Params:
 def part(p: Params, name: str):
     """A printed part in the frame its module models it in (cached).
 
-    The [preview] values never change a part, so they are left out of the
-    cache key: the checks that move the preview phone reuse the same parts.
+    Values that do not change a part are left out of the cache key: [preview]
+    and [printer] for every part, [pole] for all but the pole clamp.  So the
+    checks that move the preview phone, or try another pole, reuse the rest.
     """
     values = p.as_dict()
-    del values["preview"]
+    del values["preview"], values["printer"]
+    if name not in POLE_PARTS:
+        del values["pole"]
     return _built(name, json.dumps(values, sort_keys=True))
 
 
@@ -84,6 +87,9 @@ PART_NAMES = (
     "fit_test_ear",
     "fit_test_lug",
 )
+
+#: The only parts that depend on the pole.
+POLE_PARTS = ("pole_base", "collet_nut")
 
 #: Small prints that try the fits before the big parts; not part of the kit.
 TEST_PIECES = ("fit_test_nut", "fit_test_cradle", "fit_test_ear", "fit_test_lug")

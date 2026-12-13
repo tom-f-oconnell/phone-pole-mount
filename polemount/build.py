@@ -1,4 +1,5 @@
-"""Command line: build every part, check the design, draw previews.
+"""Command line: build every part and the print plates, check the design,
+draw previews.
 
     python -m polemount.build                      # uses params.toml
     python -m polemount.build --pole-d 32          # another pole diameter
@@ -12,29 +13,31 @@ import sys
 import time
 from pathlib import Path
 
-from build123d import Pos, export_step
+from build123d import export_step
 
 from . import assembly as A
-from . import base, brush, checks, phone, render, verify
+from . import base, brush, checks, phone, plates, render, verify
+from .geom import box
 from .joint import JOINT
 from .params import Params, load
 
-POLE_PARTS = ("pole_base", "collet_nut")  # the only parts that depend on the pole
-
 
 def file_stem(p: Params, name: str) -> str:
-    if name in POLE_PARTS:
+    if name in A.POLE_PARTS:
         return f"{name}_d{p.pole.diameter:g}"
     return name
 
 
-def export_parts(p: Params, out: Path, names, step: bool, log=print) -> list[dict]:
+def export_parts(p: Params, out: Path, names, step: bool, log=print, meshes: dict | None = None) -> list[dict]:
+    """Write each part's STL (and STEP); ``meshes`` collects the STL meshes."""
     rows = []
     for name in names:
         t0 = time.time()
         shape = A.print_pose(p, name)
         stem = file_stem(p, name)
         v, t = checks.print_mesh(shape)
+        if meshes is not None:
+            meshes[name] = (v, t)
         checks.write_stl(out / f"{stem}.stl", v, t)
         if step:
             export_step(shape, str(out / f"{stem}.step"))
@@ -56,30 +59,6 @@ def export_parts(p: Params, out: Path, names, step: bool, log=print) -> list[dic
 # ----------------------------------------------------------------------
 def _meshes(parts):
     return [render.mesh_of(q.shape, render.PALETTE[q.color]) for q in parts]
-
-
-def _plate(p: Params, names) -> list[A.Placed]:
-    """All printed parts in print pose: low parts in front, tall ones behind."""
-    colors = {"pole_base": "base", "phone_jaw": "jaw", "phone_frame": "head", "brush_holder": "head"}
-    items = []
-    for name in names:
-        for _ in range(A.QUANTITY[name]):
-            items.append((name, A.print_pose(p, name)))
-    rows = [[], [], []]
-    for name, shape in items:
-        size = shape.bounding_box().size
-        rows[0 if size.Z <= 35 and size.X < 60 else 1 if size.Z < 70 or size.X > 90 else 2].append((name, shape))
-    placed, y, gap = [], 0.0, 10.0
-    for row in rows:
-        width = sum(s.bounding_box().size.X for _, s in row) + gap * (len(row) - 1)
-        x, depth = -width / 2, 0.0
-        for name, shape in row:
-            size = shape.bounding_box().size
-            placed.append(A.Placed(name, Pos(x + size.X / 2, y + size.Y / 2, 0) * shape, colors.get(name, "nut")))
-            x += size.X + gap
-            depth = max(depth, size.Y)
-        y += depth + gap
-    return placed
 
 
 def previews(p: Params, out: Path, log=print) -> list[Path]:
@@ -126,8 +105,15 @@ def previews(p: Params, out: Path, log=print) -> list[Path]:
         columns=1,
     )
 
-    plate = _plate(p, A.KIT_PARTS)
-    shot("preview_print_plate.png", [("every part, the way up it prints", plate, dict(view_dir=(0.35, 1.0, -0.8)))], size=(1300, 800), columns=1)
+    bed = box(0, p.printer.bed_x, 0, p.printer.bed_y, -1.0, 0.0)
+    shot(
+        "preview_print_plate.png",
+        [
+            (pl.title, [A.Placed("bed", bed, "pole", False)] + plates.placed(p, pl), dict(view_dir=(0.35, 1.0, -0.8)))
+            for pl in plates.plates(p)
+        ],
+        size=(1000, 800),
+    )
 
     c = phone.cradle(p)
     shot(
@@ -142,7 +128,7 @@ def previews(p: Params, out: Path, log=print) -> list[Path]:
 
 
 # ----------------------------------------------------------------------
-def write_report(p: Params, out: Path, rows, results, cam, name: str = "report.md") -> Path:
+def write_report(p: Params, out: Path, rows, results, cam, pls=(), name: str = "report.md") -> Path:
     s = base.socket(p)
     c = phone.cradle(p)
     h = brush.holder_dims(p)
@@ -181,6 +167,24 @@ def write_report(p: Params, out: Path, rows, results, cam, name: str = "report.m
         f"- Tilt joint: {JOINT.n_teeth} teeth, locks every {JOINT.step_deg:g} degrees.",
         "",
     ]
+    if pls:
+        lines += [
+            "## Print plates",
+            "",
+            "Open `plates/*.3mf` in PrusaSlicer: every part is placed, the way up it prints.  Each part "
+            "sets 0.2 mm layers, and the tall ones a brim; kit parts also set walls, infill and solid "
+            "layers.  Everything else comes from the profiles you pick.",
+            "",
+            "| File | Parts |",
+            "|---|---|",
+        ]
+        for pl in pls:
+            counts: dict[str, int] = {}
+            for slot in pl.slots:
+                counts[slot.name] = counts.get(slot.name, 0) + 1
+            parts = ", ".join(f"{n} x {k}" if k > 1 else n for n, k in counts.items())
+            lines.append(f"| `plates/{pl.stem}.3mf` | {parts} |")
+        lines.append("")
     if cam:
         lines += [
             "## Camera clearance",
@@ -242,10 +246,17 @@ def main(argv=None) -> int:
     t0 = time.time()
     print(f"Pole diameter {p.pole.diameter:g} mm -> {out}/")
     print("Parts:")
-    rows = export_parts(p, out, names, step=not args.no_step)
+    meshes: dict = {}
+    rows = export_parts(p, out, names, step=not args.no_step, meshes=meshes)
 
     results, cam = [], {}
     partial = args.only is not None
+    pls = []
+    if not partial:
+        pls = plates.plates(p)
+        print("Plates:")
+        for path in plates.write(p, pls, meshes, out / "plates"):
+            print(f"  {path.relative_to(out)}")
     if not args.no_checks:
         print("Checks:")
         log = lambda s: print("  " + s)  # noqa: E731
@@ -253,7 +264,7 @@ def main(argv=None) -> int:
             # Only what was asked for: the parts themselves, and the pole
             # clamp as a pair when both halves are being rebuilt.
             results = verify.check_parts(p, names)
-            if set(POLE_PARTS) <= set(names):
+            if set(A.POLE_PARTS) <= set(names):
                 results += verify.check_collet(p) + verify.check_pole_clamp(p)
             if {"fit_test_ear", "fit_test_lug"} <= set(names):
                 results += verify.check_joint_test(p)
@@ -267,7 +278,7 @@ def main(argv=None) -> int:
     if not args.no_previews and not partial:
         print("Previews:")
         previews(p, out)
-    report = write_report(p, out, rows, results, cam, name="report_partial.md" if partial else "report.md")
+    report = write_report(p, out, rows, results, cam, pls, name="report_partial.md" if partial else "report.md")
     failed = [r for r in results if not r.ok]
     print(f"Report: {report}   ({time.time() - t0:.0f} s)")
     if failed:

@@ -56,3 +56,13 @@ camera_half_fov = 60.0
 brush_length = 180.0
 # Portrait only: where along the phone the jaws sit (0 = top, 1 = bottom).
 portrait_grip = 0.58
+
+[printer]
+# Only used to lay out the print plates (out/plates/*.3mf); these never
+# change a part.  Bed size and the tallest part it can print, in mm (an
+# Original Prusa i3 MK3S).
+bed_x = 250.0
+bed_y = 210.0
+bed_z = 210.0
+# Nozzle diameter: the plates ask for about 2 mm of wall (3 walls at 0.6).
+nozzle = 0.6

@@ -40,9 +40,11 @@ A build takes about four minutes and writes to `out/`:
 
 - one `.stl` (for the slicer) and one `.step` (for CAD) per part, already
   turned the way up it should be printed;
+- `plates/*.3mf`: PrusaSlicer projects with every part already on the bed
+  (see [Printing](#printing));
 - `report.md`: part list, sizes, key dimensions, camera clearance, and the
   result of every design check;
-- `preview_*.png`: pictures of the assembled mounts and of the print plate.
+- `preview_*.png`: pictures of the assembled mounts and of the print plates.
 
 Only `pole_base_d<D>` and `collet_nut_d<D>` depend on the pole, so a second
 pole needs just those two: `make POLE_D=19 ARGS="--only pole_base,collet_nut"`.
@@ -68,6 +70,7 @@ make ARGS="--set phone.width_max=90 --set brush.handle_width=25"
 | `brush.handle_width` / `handle_thickness` | 22 / 13 | Largest cross-section of the brush handle where it is gripped. The screws take up to 10 mm of slack in width. |
 | `brush.grip_length` | 55 | How much handle goes into the holder. |
 | `fit.thread_clearance` | 0.35 | Radial gap in all threads. Tune with the fit test. |
+| `printer.bed_x` / `bed_y` / `bed_z`, `printer.nozzle` | 250 / 210 / 210, 0.6 | Your printer's bed and nozzle, for the print plates only (an Original Prusa MK3S). |
 
 The file lists the rest (clearances, jaw width, preview phone). Values
 outside the supported ranges are rejected with a message, not built wrong.
@@ -128,6 +131,21 @@ Material: PETG is the default recommendation (tough, and layers bond well).
 PLA works for the phone parts but is brittle for the brush in cold or sun;
 ASA or nylon are fine if you have them.
 
+**Print plates.** Open `out/plates/*.3mf` in PrusaSlicer 2.6 or newer:
+every part is already on the bed, the way up it prints. Choose the
+*Original Prusa i3 MK3S & MK3S+ 0.6 nozzle* printer, any print profile and
+your PETG, and slice. Each part carries the settings below (and its brim),
+so the print profile only sets speeds and the like.
+
+- `plate_1_fit_tests.3mf`: the [test pieces](#test-pieces-first) with the
+  real parts they are tried with. Print it first: about 4.5 h and 66 g.
+- `plate_2_kit_d25.3mf` (for your pole diameter): the whole kit, about 15 h
+  and 245 g. A pole thicker than about 45 mm makes the clamp too big to
+  share the bed, and the kit goes on two plates.
+
+Times and weights are PrusaSlicer's estimates for Prusament PETG. For
+another printer, set `[printer]` in `params.toml` and rebuild.
+
 Settings for all parts, with a 0.6 mm nozzle: 0.2 mm layers, **3 walls
 (about 2 mm), 40% infill**, 5 top and bottom layers. No part needs supports.
 With a 0.4 mm nozzle use 4 to 5 walls. Keep to 0.2 mm layers (0.25 at most)
@@ -154,12 +172,13 @@ The STL files are already in these orientations. One full kit is about
 
 Four small test pieces try each fit with the real parts that go in it. Each
 prints the way the part it copies does, and none depends on the pole, so
-they can be printed before you measure it. Print them at the layer height
-you will use for the real parts (0.2 mm above): thicker layers make threads
-and teeth rougher and tighter, so a test at 0.3 mm says little about parts
-at 0.2. They test fit, not strength, so slicer default walls and infill will
-do; print the real parts at the settings above if you mean to keep them for
-the kit.
+they can be printed before you measure it. Plate 1 holds them all, with the
+real parts they are tried with. Print them at the layer height you will use
+for the real parts (0.2 mm, which the plate sets): thicker layers make
+threads and teeth rougher and tighter, so a test at 0.3 mm says little about
+parts at 0.2. They test fit, not strength, so plate 1 leaves walls and
+infill to your profile; the kit plate prints the real parts at full
+strength.
 `out/preview_fit_tests.png` shows the two bigger ones put together. After
 changing a setting, rebuild and reprint the test piece.
 
@@ -182,7 +201,7 @@ changing a setting, rebuild and reprint the test piece.
   tight the lever cannot be forced over a tooth. Bolt tight in a hole: raise
   `fit.hole_clearance`. Head or teeth do not seat: trim any first-layer lip
   off the bolt head and the ear's toothed face. The ear stands on a narrow
-  edge like the base: use a brim.
+  edge like the base, so it needs a brim (plate 1 has one).
 
 ## Assembly
 
@@ -252,6 +271,8 @@ polemount/
   assembly.py        parts placed as in use, print orientations
   checks.py          interference, mesh, overhang and camera measurements
   verify.py          the check list run on each build
+  plates.py          print plates: layout and per-part slicer settings
+  threemf.py         3MF writer for PrusaSlicer
   render.py          picture colours (the renderer is cad-render)
   build.py           command line
 tests/               pytest suite

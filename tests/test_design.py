@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from polemount import assembly as A
-from polemount import base, checks, phone, verify
+from polemount import base, checks, phone, plates, verify
 from polemount.geom import cyl_x
 from polemount.joint import JOINT
 from polemount.params import Params
@@ -144,3 +144,66 @@ def test_stl_files_round_trip(default_params, tmp_path):
         assert checks.edge_counts(t2) == (0, 0)
         assert checks.mesh_volume(v2, t2) == pytest.approx(shape.volume, rel=0.01)
         assert v2[:, 2].min() == pytest.approx(0.0, abs=1e-4)  # sits on the bed
+
+
+def _apart(beds):
+    """Every rectangle on its bed and none overlapping (beds of (x0, y0, x1, y1))."""
+    for rects in beds:
+        for i, a in enumerate(rects):
+            assert a[0] >= plates.MARGIN - 1e-9 and a[1] >= plates.MARGIN - 1e-9
+            assert a[2] <= 250 - plates.MARGIN + 1e-9 and a[3] <= 210 - plates.MARGIN + 1e-9
+            for b in rects[i + 1 :]:
+                assert max(a[0] - b[2], b[0] - a[2], a[1] - b[3], b[1] - a[3]) >= plates.GAP - 1e-9
+
+
+def test_plate_packing():
+    sizes = {"a": (200, 100), "b": (100, 80), "c": (30, 30), "d": (60, 60)}
+    items = [(n, *sizes[n]) for n in "abcdd"]
+    beds = plates.pack(items, 250, 210)
+    assert len(beds) == 1 and sorted(n for n, _, _ in beds[0]) == sorted("abcdd")
+    _apart([[(x - sizes[n][0] / 2, y - sizes[n][1] / 2, x + sizes[n][0] / 2, y + sizes[n][1] / 2) for n, x, y in bed] for bed in beds])
+    # What does not fit goes on another bed.
+    assert len(plates.pack([("big", 200, 150)] * 3, 250, 210)) == 3
+    with pytest.raises(ValueError):
+        plates.pack([("huge", 300, 50)], 250, 210)
+
+
+def test_wall_count_gives_about_2_mm():
+    assert plates.walls(0.6) == 3 and plates.walls(0.4) == 5
+
+
+@pytest.mark.slow
+def test_plates_hold_the_tests_and_the_kit(default_params, tmp_path):
+    import zipfile
+    from collections import Counter
+
+    p = default_params
+    pls = plates.plates(p)
+    _assert_all(verify.check_plates(p))
+
+    def count(kit):
+        return Counter(s.name for pl in pls if pl.kit == kit for s in pl.slots)
+
+    assert count(False) == Counter(plates.FIT_TESTS)
+    assert count(True) == Counter({n: A.QUANTITY[n] for n in A.KIT_PARTS})
+    meshes = {n: checks.print_mesh(A.print_pose(p, n)) for n in A.PART_NAMES}
+    files = plates.write(p, pls, meshes, tmp_path)
+    assert [f.name for f in files] == ["plate_1_fit_tests.3mf", f"plate_2_kit_d{p.pole.diameter:g}.3mf"]
+    with zipfile.ZipFile(files[1]) as z:
+        model = z.read("3D/3dmodel.model").decode()
+        config = z.read("Metadata/Slic3r_PE_model.config").decode()
+    assert model.count("<item ") == sum(A.QUANTITY[n] for n in A.KIT_PARTS)
+    assert config.count('key="layer_height" value="0.2"') == len(A.KIT_PARTS)
+    assert config.count('key="perimeters" value="3"') == len(A.KIT_PARTS)
+    assert 'key="brim_width" value="8"' in config
+
+
+@pytest.mark.slow
+def test_plates_for_the_biggest_pole():
+    """A 60 mm pole's clamp crowds the kit onto two plates, all on the bed."""
+    p = Params()
+    p.pole.diameter = 60.0
+    p.validate()
+    _assert_all(verify.check_plates(p))
+    assert sum(pl.kit for pl in plates.plates(p)) == 2
+
