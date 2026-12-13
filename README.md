@@ -28,10 +28,13 @@ make                 # first run sets up venv, then builds everything for a 25 m
 make POLE_D=32       # the same for a 32 mm pole
 ```
 
-Needs Python 3.11 to 3.14 and `make`; nothing else is installed system-wide.
-`./setup.sh` creates `venv` and installs the pinned, free toolchain from
-PyPI: [build123d](https://github.com/gumyr/build123d) (Apache-2.0) on the
-OpenCascade kernel (LGPL), plus bd_warehouse, numpy, scipy and pillow.
+Needs Python 3.12 to 3.14, `make` and `git`; nothing else is installed
+system-wide. `./setup.sh` creates `venv` and installs the pinned, free
+toolchain from PyPI: [build123d](https://github.com/gumyr/build123d)
+(Apache-2.0) on the OpenCascade kernel (LGPL), plus bd_warehouse, numpy,
+scipy and pillow. It also installs
+[cad-render](https://github.com/tom-f-oconnell/cad-render), the preview
+renderer shared with pet-running-wheel, from GitHub.
 
 A build takes about four minutes and writes to `out/`:
 
@@ -249,7 +252,7 @@ polemount/
   assembly.py        parts placed as in use, print orientations
   checks.py          interference, mesh, overhang and camera measurements
   verify.py          the check list run on each build
-  render.py          dependency-free preview renderer
+  render.py          picture colours (the renderer is cad-render)
   build.py           command line
 tests/               pytest suite
 docs/                pictures used on this page (default parameters)

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Create venv next to this script and install the pinned CAD toolchain.
-# Needs only Python 3.11+ and network access to PyPI; nothing is installed
-# system-wide.  Re-running is safe.
+# Needs only Python 3.12+, git and network access (PyPI and GitHub); nothing is
+# installed system-wide.  Re-running is safe.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 PYTHON="${PYTHON:-python3}"
-if ! "$PYTHON" -c 'import sys; raise SystemExit(not ((3, 11) <= sys.version_info[:2] <= (3, 14)))'; then
-    echo "error: need Python 3.11 to 3.14 (found: $("$PYTHON" --version 2>&1))." >&2
+if ! "$PYTHON" -c 'import sys; raise SystemExit(not ((3, 12) <= sys.version_info[:2] <= (3, 14)))'; then
+    echo "error: need Python 3.12 to 3.14 (found: $("$PYTHON" --version 2>&1))." >&2
     echo "       Point PYTHON at a suitable interpreter, e.g. PYTHON=python3.12 ./setup.sh" >&2
     exit 1
 fi
