@@ -6,7 +6,7 @@ import copy
 from dataclasses import dataclass
 
 from . import assembly as A
-from . import base, checks, phone, plates
+from . import base, checks, painter, phone, plates, stick
 from .joint import JOINT
 from .params import Params
 
@@ -58,15 +58,18 @@ def check_parts(p: Params, names=A.PART_NAMES) -> list[Result]:
     return out
 
 
-def check_fit(p: Params) -> list[Result]:
-    """Nothing passes through anything else in the three assembled mounts."""
+def check_fit(p: Params, base_parts=None, where: str = "") -> list[Result]:
+    """Nothing passes through anything else in the three assembled mounts.
+
+    ``base_parts`` replace the pole clamp (and pole), ``where`` names them.
+    """
     out = []
-    base_parts = A.base_group(p, 120.0)
+    base_parts = A.base_group(p, 120.0) if base_parts is None else base_parts
     groups = [(f"phone {o}", A.phone_group(p, o, 0.0)) for o in A.orientations(p)]
     groups.append(("brush", A.brush_group(p, -30.0)))
     for label, group in groups:
         bad = checks.interferences(base_parts + group)
-        out.append(Result(f"no interference, {label}", not bad, _fmt(bad)))
+        out.append(Result(f"no interference, {label}{where}", not bad, _fmt(bad)))
     return out
 
 
@@ -102,11 +105,14 @@ def portrait_high_grip(p: Params) -> Params:
     return q
 
 
-def check_tilt(p: Params, sweep: bool = False) -> list[Result]:
-    """The heads swing through their advertised range without touching the base."""
+def check_tilt(p: Params, sweep: bool = False, base_parts=None, where: str = "") -> list[Result]:
+    """The heads swing through their advertised range without touching the base.
+
+    ``base_parts`` replace the pole clamp (and pole), ``where`` names them.
+    """
     step = int(JOINT.step_deg)
     angles = list(range(-90, 91, step)) if sweep else [-90, -45, 45, 90]
-    base_parts = A.base_group(p, 400.0)
+    base_parts = A.base_group(p, 400.0) if base_parts is None else base_parts
     out = []
 
     def run(label, make, angles):
@@ -116,7 +122,7 @@ def check_tilt(p: Params, sweep: bool = False) -> list[Result]:
             if hits:
                 bad.append(f"{a:+d} deg ({_fmt(hits)})")
         span = f"{min(angles):+d}..{max(angles):+d} deg"
-        out.append(Result(f"tilt range, {label}", not bad, "; ".join(bad) or f"clear over {span}"))
+        out.append(Result(f"tilt range, {label}{where}", not bad, "; ".join(bad) or f"clear over {span}"))
 
     if "landscape" in A.orientations(p):
         run("phone landscape", lambda a: A.phone_group(p, "landscape", a), angles)
@@ -209,6 +215,66 @@ def check_cradle_test(p: Params) -> list[Result]:
     return out
 
 
+#: Parts of the painter's pole group that differ from the pole clamp's (the
+#: tilt bolt and knob are the same, in the same place).
+PAINTER_OWN = ("painter_base", "lock_screw", "pole")
+
+
+def check_painter(p: Params, sweep: bool = False) -> list[Result]:
+    """The painter's pole base on a pole tip, with every head, over the tilt range."""
+    s = painter.socket(p)
+    group = A.painter_group(p, 120.0)
+    bad = checks.interferences(group)
+    out = [
+        Result(
+            "painter's pole thread",
+            s.crest >= painter.MIN_CREST - 1e-9,
+            f"socket thread reaches {s.depth:.2f} mm into the tip's ({s.depth / (s.pitch / 2):.0%} of an Acme thread), "
+            f"crest {s.crest:.2f} mm, {painter.THREAD_LEN:g} mm deep",
+        ),
+        Result("no interference, painter's pole base on its pole", not bad, _fmt(bad)),
+    ]
+    own = [q for q in group if q.name in PAINTER_OWN]
+    tall = [q for q in A.painter_group(p, 400.0) if q.name in PAINTER_OWN]
+    return out + check_fit(p, own, " (painter's pole)") + check_tilt(p, sweep, tall, " (painter's pole)")
+
+
+def check_stick(p: Params) -> list[Result]:
+    """The pole base on the stick clamp, and every head beside the clip head.
+
+    The heads stand level, and tilt away from the clip head as far as they go.
+    """
+    off = A.stick_offset(p)
+    k = stick.clamp_dims(p, off)
+    lo, hi = k.tube_range
+    bad = checks.interferences(A.stick_group(p, 1))
+    out = [
+        Result(
+            "no interference, stick clamp with the pole base",
+            not bad,
+            _fmt(bad) if bad else f"stub {off:g} mm off the stick, clamp takes {lo:.1f} to {hi:.1f} mm tubes",
+        )
+    ]
+    for which in A.stick_heads(p):
+        side = A.CLIP_SIDE[which]
+        own = [q for q in A.stick_group(p, side) if q.name.startswith(("stick", "clip"))]
+        tilts = [side * a for a in (0, 45, 90)]
+        bad = []
+        for a in tilts:
+            hits = checks.cross_interferences(A.head_group(p, which, a), own)
+            if hits:
+                bad.append(f"{a:+d} deg ({_fmt(hits)})")
+        span = f"{min(tilts):+d}..{max(tilts):+d} deg"
+        out.append(
+            Result(
+                f"clear of the stick clip, {which}",
+                not bad,
+                "; ".join(bad) or f"clip head up to {p.stick.head_width:g} mm across; clear over {span}",
+            )
+        )
+    return out
+
+
 def check_plates(p: Params) -> list[Result]:
     """Every plate's parts lie on the bed, brims included, and apart."""
     bed = p.printer
@@ -250,6 +316,8 @@ def run(p: Params, sweep: bool = False, log=print) -> list[Result]:
         check_camera,
         check_joint_test,
         check_cradle_test,
+        lambda q: check_painter(q, sweep),
+        check_stick,
         check_plates,
     )
     for stage in stages:

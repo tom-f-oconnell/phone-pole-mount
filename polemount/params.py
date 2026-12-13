@@ -33,6 +33,27 @@ class Fit:
 
 
 @dataclass
+class Painter:
+    """The threaded tip of a painter's extension pole (painter_base only)."""
+
+    #: Crest diameter and pitch of the pole tip's thread (3/4"-5 Acme).
+    thread_diameter: float = 19.05
+    thread_pitch: float = 5.08
+    #: Gap per side between the tip's thread and the printed socket's.
+    clearance: float = 0.4
+
+
+@dataclass
+class Stick:
+    """A stick clip's top section, for stick_clamp and stick_clamp_cap only."""
+
+    #: Outside diameter of the stick's top section, just below its clip head.
+    tube_diameter: float = 20.0
+    #: Widest the clip head gets across, so the mount can sit clear beside it.
+    head_width: float = 40.0
+
+
+@dataclass
 class Phone:
     #: Narrowest and widest phone (with its case) the clamp must take.
     width_min: float = 58.0
@@ -71,6 +92,8 @@ class Preview:
     brush_length: float = 180.0
     #: Portrait: where along the phone the jaws sit (0 = top edge, 1 = bottom).
     portrait_grip: float = 0.58
+    #: Height of the stick clip's head above the clamp.
+    stick_head_height: float = 150.0
 
 
 @dataclass
@@ -91,6 +114,8 @@ class Params:
     fit: Fit = field(default_factory=Fit)
     phone: Phone = field(default_factory=Phone)
     brush: Brush = field(default_factory=Brush)
+    painter: Painter = field(default_factory=Painter)
+    stick: Stick = field(default_factory=Stick)
     preview: Preview = field(default_factory=Preview)
     printer: Printer = field(default_factory=Printer)
 
@@ -114,6 +139,12 @@ class Params:
         rng("brush.handle_width", self.brush.handle_width, 10.0, 45.0)
         rng("brush.handle_thickness", self.brush.handle_thickness, 6.0, 28.0)
         rng("brush.grip_length", self.brush.grip_length, 50.0, 90.0)
+        rng("painter.thread_diameter", self.painter.thread_diameter, 15.0, 30.0)
+        rng("painter.thread_pitch", self.painter.thread_pitch, 3.0, 7.0)
+        rng("painter.clearance", self.painter.clearance, 0.1, 1.0)
+        rng("stick.tube_diameter", self.stick.tube_diameter, 10.0, 40.0)
+        rng("stick.head_width", self.stick.head_width, 10.0, 120.0)
+        rng("preview.stick_head_height", self.preview.stick_head_height, 20.0, 400.0)
         rng("printer.bed_x", self.printer.bed_x, 120.0, 1000.0)
         rng("printer.bed_y", self.printer.bed_y, 120.0, 1000.0)
         rng("printer.bed_z", self.printer.bed_z, 100.0, 1000.0)

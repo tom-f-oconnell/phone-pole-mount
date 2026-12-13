@@ -42,6 +42,28 @@ handle_thickness = 13.0
 # How much of the handle the mount swallows (50 to 90).
 grip_length = 55.0
 
+[painter]
+# Only painter_base (and fit_test_painter) use these: the mount that screws
+# onto a painter's extension pole instead of clamping a plain pole.
+# Crest diameter and pitch of the pole tip's thread.  US poles are 3/4"-5
+# Acme: 19.05 mm across, 5 threads per inch (5.08 mm).
+thread_diameter = 19.05
+thread_pitch = 5.08
+# Gap per side between the tip's thread and the socket's.  Print
+# fit_test_painter and try it on the pole: if it binds, raise this by 0.1;
+# if it wobbles a lot, lower it.
+clearance = 0.4
+
+[stick]
+# Only stick_clamp and stick_clamp_cap use these: a clamp for a stick clip's
+# top section, with a short stub beside the clip head that the pole_base
+# clamps onto.  Both are guesses until measured on a real stick.
+# Outside diameter of the top section, just below the clip head.  The clamp
+# takes tubes from 2.5 mm thinner to 0.5 mm thicker than this.
+tube_diameter = 20.0
+# Widest the clip head gets across; the stub is set this far off to the side.
+head_width = 40.0
+
 [preview]
 # Only used for the pictures and the camera-clearance check; these never
 # change a printed part.
@@ -56,6 +78,8 @@ camera_half_fov = 60.0
 brush_length = 180.0
 # Portrait only: where along the phone the jaws sit (0 = top, 1 = bottom).
 portrait_grip = 0.58
+# How far the stick clip's head reaches above the stick clamp.
+stick_head_height = 150.0
 
 [printer]
 # Only used to lay out the print plates (out/plates/*.3mf); these never

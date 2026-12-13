@@ -5,6 +5,8 @@ projects with the per-object settings the parts need.
   not depend on the pole, so it can be printed first.
 * Plate 2 on: the whole kit, on one plate unless a big pole's clamp needs a
   second.
+* Then one plate for each other kind of pole: what it takes, on top of the
+  kit, to mount the heads on a painter's pole or a stick clip.
 
 Every part keeps its print orientation and at most turns about the vertical
 axis, so that its long side runs across the bed.  Parts go in rows, deepest
@@ -28,7 +30,7 @@ MARGIN = 5.0  # kept clear along the edges of the bed
 GAP = 6.0  # between parts, brims included
 
 #: Brim width (mm) for the parts that stand tall on a small footprint.
-BRIM = {"pole_base": 8.0, "fit_test_ear": 8.0, "phone_screw": 5.0}
+BRIM = {"pole_base": 8.0, "fit_test_ear": 8.0, "phone_screw": 5.0, "painter_base": 8.0, "stick_screw": 5.0}
 
 #: Plate 1: the test pieces and the real parts they are tried with.
 FIT_TESTS = {
@@ -41,7 +43,15 @@ FIT_TESTS = {
     "phone_screw": 1,
     "fit_test_ear": 1,
     "fit_test_lug": 1,
+    "fit_test_painter": 1,
 }
+
+#: The plates for the other poles: (file stem, title, parts).  The painter's
+#: base locks with a brush_screw; the stick clamp carries the kit's pole base.
+ADAPTERS = (
+    ("painter", "for a painter's pole", {"painter_base": 1, "brush_screw": 1}),
+    ("stick", "for a stick clip", {"stick_clamp": 1, "stick_clamp_cap": 1, "stick_screw": 2}),
+)
 
 #: Picture colour of each part on the plates (anything else is "nut").
 COLOR = {
@@ -52,6 +62,10 @@ COLOR = {
     "brush_holder": "head",
     "fit_test_cradle": "head",
     "fit_test_lug": "head",
+    "painter_base": "base",
+    "fit_test_painter": "base",
+    "stick_clamp": "base",
+    "stick_clamp_cap": "jaw",
 }
 
 
@@ -67,8 +81,9 @@ class Slot:
 class Plate:
     stem: str
     title: str
-    kit: bool  # kit parts (full-strength settings) rather than fit tests
+    kit: bool  # parts to use (full-strength settings) rather than fit tests
     slots: list[Slot]
+    group: str = "kit"  # "tests", "kit", or the pole an adapter plate is for
 
 
 def walls(nozzle: float) -> int:
@@ -156,12 +171,20 @@ def plates(p: Params) -> list[Plate]:
     for i, slots in enumerate(tests):
         k += 1
         part = f", {i + 1} of {len(tests)}" if len(tests) > 1 else ""
-        out.append(Plate(f"plate_{k}_fit_tests", f"plate {k}: fit tests (print first){part}", False, slots))
+        out.append(Plate(f"plate_{k}_fit_tests", f"plate {k}: fit tests (print first){part}", False, slots, "tests"))
     d = p.pole.diameter
     for i, slots in enumerate(kit):
         k += 1
         part = f", {i + 1} of {len(kit)}" if len(kit) > 1 else ""
         out.append(Plate(f"plate_{k}_kit_d{d:g}", f"plate {k}: the kit for a {d:g} mm pole{part}", True, slots))
+    for group, title, counts in ADAPTERS:
+        laid = lay_out(counts)
+        # The stick clamp's stub is sized for the kit's pole base.
+        stem = f"{group}_d{d:g}" if any(n in A.POLE_PARTS for n in counts) else group
+        for i, slots in enumerate(laid):
+            k += 1
+            part = f", {i + 1} of {len(laid)}" if len(laid) > 1 else ""
+            out.append(Plate(f"plate_{k}_{stem}", f"plate {k}: {title}{part}", True, slots, group))
     return out
 
 

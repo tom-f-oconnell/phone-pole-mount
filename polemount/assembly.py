@@ -12,7 +12,7 @@ from functools import lru_cache
 
 from build123d import Axis, Plane, Pos, Rot, fillet
 
-from . import base, brush, joint, phone, threads
+from . import base, brush, joint, painter, phone, stick, threads
 from .geom import box, cyl_y, cyl_z
 from .joint import JOINT
 from .params import Params
@@ -46,6 +46,11 @@ def _built(name: str, key: str):
         "fit_test_cradle": lambda: phone.fit_test_cradle(p, part(p, "phone_frame")),
         "fit_test_ear": lambda: joint.fit_test_ear(p.fit.hole_clearance, JOINT),
         "fit_test_lug": lambda: joint.fit_test_lug(p.fit.hole_clearance, JOINT),
+        "painter_base": lambda: painter.painter_base(p),
+        "fit_test_painter": lambda: painter.fit_test_painter(p),
+        "stick_clamp": lambda: stick.stick_clamp(p, stick_offset(p)),
+        "stick_clamp_cap": lambda: stick.stick_clamp_cap(p, stick_offset(p)),
+        "stick_screw": lambda: stick.stick_screw(p, stick_offset(p)),
     }
     return makers[name]()
 
@@ -58,18 +63,32 @@ def _params_from_key(key: str) -> Params:
     return p
 
 
+def _key(p: Params, *keep: str) -> str:
+    """Cache key: the parameters, without [preview], [printer] and the
+    sections only some parts use, unless named in ``keep``."""
+    values = p.as_dict()
+    for section in ("preview", "printer", "pole", "painter", "stick"):
+        if section not in keep:
+            del values[section]
+    return json.dumps(values, sort_keys=True)
+
+
 def part(p: Params, name: str):
     """A printed part in the frame its module models it in (cached).
 
     Values that do not change a part are left out of the cache key: [preview]
-    and [printer] for every part, [pole] for all but the pole clamp.  So the
-    checks that move the preview phone, or try another pole, reuse the rest.
+    and [printer] for every part, [pole], [painter] and [stick] for all but
+    the parts that use them.  So the checks that move the preview phone, or
+    try another pole, reuse the rest.
     """
-    values = p.as_dict()
-    del values["preview"], values["printer"]
-    if name not in POLE_PARTS:
-        del values["pole"]
-    return _built(name, json.dumps(values, sort_keys=True))
+    keep = []
+    if name in POLE_PARTS:
+        keep.append("pole")
+    if name in PAINTER_PARTS:
+        keep.append("painter")
+    if name in STICK_PARTS:
+        keep += ["pole", "stick"]
+    return _built(name, _key(p, *keep))
 
 
 PART_NAMES = (
@@ -86,14 +105,24 @@ PART_NAMES = (
     "fit_test_cradle",
     "fit_test_ear",
     "fit_test_lug",
+    "painter_base",
+    "fit_test_painter",
+    "stick_clamp",
+    "stick_clamp_cap",
+    "stick_screw",
 )
 
-#: The only parts that depend on the pole.
-POLE_PARTS = ("pole_base", "collet_nut")
+#: The only parts that depend on the pole (the stick clamp's stub is a piece
+#: of pole for the pole base).
+POLE_PARTS = ("pole_base", "collet_nut", "stick_clamp")
+
+#: Parts for a painter's pole and for a stick clip, instead of the pole clamp.
+PAINTER_PARTS = ("painter_base", "fit_test_painter")
+STICK_PARTS = ("stick_clamp", "stick_clamp_cap", "stick_screw")
 
 #: Small prints that try the fits before the big parts; not part of the kit.
-TEST_PIECES = ("fit_test_nut", "fit_test_cradle", "fit_test_ear", "fit_test_lug")
-KIT_PARTS = tuple(n for n in PART_NAMES if n not in TEST_PIECES)
+TEST_PIECES = ("fit_test_nut", "fit_test_cradle", "fit_test_ear", "fit_test_lug", "fit_test_painter")
+KIT_PARTS = tuple(n for n in PART_NAMES if n not in TEST_PIECES + PAINTER_PARTS + STICK_PARTS)
 
 
 def _axis_x():
@@ -223,6 +252,85 @@ def brush_group(p: Params, tilt_deg: float = 30.0, with_brush: bool = True) -> l
     return out
 
 
+def head_group(p: Params, which: str, tilt_deg: float, with_dummy: bool = True) -> list[Placed]:
+    """A head (``landscape``, ``portrait`` or ``brush``) at a tilt."""
+    if which == "brush":
+        return brush_group(p, tilt_deg, with_brush=with_dummy)
+    return phone_group(p, which, tilt_deg, with_phone=with_dummy)
+
+
+# ----------------------------------------------------------------------
+# Other poles: a painter's pole, a stick clip
+# ----------------------------------------------------------------------
+def painter_group(p: Params, pole_length: float = 260.0) -> list[Placed]:
+    """The painter's pole base screwed onto a pole tip, locked, with the joint."""
+    out = [
+        Placed("painter_base", part(p, "painter_base"), "base"),
+        Placed("lock_screw", painter.lock_pose(p) * part(p, "brush_screw"), "screw"),
+    ] + joint_fasteners(p)
+    if pole_length > 0:
+        out.append(Placed("pole", painter.tip_stand_in(p, pole_length), "pole", False))
+    return out
+
+
+#: Which side of the stub (+y or -y) the stick clip's head goes for each head:
+#: behind the phone's screen, or behind a brush tilted toward its bristles.
+#: The heads tilt away from it, so a positive side means positive tilts.
+CLIP_SIDE = {"landscape": 1, "portrait": -1, "brush": -1}
+
+
+def stick_heads(p: Params) -> tuple[str, ...]:
+    return orientations(p) + ("brush",)
+
+
+@lru_cache(maxsize=16)
+def _stick_offset(key: str) -> float:
+    import math
+
+    p = _params_from_key(key)
+    reach = base.nut_radius(base.socket(p), p)
+    for which in stick_heads(p):
+        side = CLIP_SIDE[which]
+        for q in head_group(p, which, 0.0, with_dummy=False):
+            bb = q.shape.bounding_box()
+            reach = max(reach, bb.max.Y if side > 0 else -bb.min.Y)
+    return math.ceil(2 * (reach + p.stick.head_width / 2 + 3.0)) / 2
+
+
+def stick_offset(p: Params) -> float:
+    """How far the stick clamp's stub stands off the stick's axis.
+
+    Far enough that a clip head ``stick.head_width`` across misses the pole
+    base and nut, and every head on the side the clip head goes (CLIP_SIDE),
+    level; tilted away from the clip head, they only get further off.
+    """
+    return _stick_offset(_key(p, "pole", "stick"))
+
+
+def stick_group(p: Params, side: int = 1, tube_length: float = 200.0, head_height: float | None = None,
+                with_stick: bool = True) -> list[Placed]:
+    """The pole base on the stick clamp's stub, the stick at y = side * offset.
+
+    ``side`` -1 is the clamp turned round on the stub (or the pole base on
+    it, which is the same thing).
+    """
+    off = stick_offset(p)
+    turn = Rot(0, 0, 0 if side > 0 else 180)
+    screw = part(p, "stick_screw")
+    out = base_group(p, 0.0) + [
+        Placed("stick_clamp", turn * part(p, "stick_clamp"), "base"),
+        Placed("stick_clamp_cap", turn * part(p, "stick_clamp_cap"), "jaw"),
+        Placed("stick_screw_1", turn * stick.screw_pose(p, off, -1) * screw, "screw"),
+        Placed("stick_screw_2", turn * stick.screw_pose(p, off, 1) * screw, "screw"),
+    ]
+    if with_stick:
+        height = p.preview.stick_head_height if head_height is None else head_height
+        tube, head = stick.stick_stand_in(p, off, height, tube_length)
+        out.append(Placed("stick", turn * tube, "pole", False))
+        out.append(Placed("clip_head", turn * head, "clip", False))
+    return out
+
+
 # ----------------------------------------------------------------------
 # Test pieces, put together with the real parts they are tried with
 # ----------------------------------------------------------------------
@@ -261,6 +369,11 @@ QUANTITY = {
     "fit_test_cradle": 1,
     "fit_test_ear": 1,
     "fit_test_lug": 1,
+    "painter_base": 1,
+    "fit_test_painter": 1,
+    "stick_clamp": 1,
+    "stick_clamp_cap": 1,
+    "stick_screw": 2,
 }
 
 #: Which way up each part goes on the printer, in words.
@@ -278,6 +391,11 @@ PRINT_NOTE = {
     "fit_test_cradle": "on its side, like phone_frame (test piece: for phone_jaw and phone_screw)",
     "fit_test_ear": "standing on its top edge, like pole_base (test piece: with fit_test_lug)",
     "fit_test_lug": "flat, teeth up (test piece: for fit_test_ear, tilt_bolt and tilt_knob)",
+    "painter_base": "upside down: ear on the bed, threaded socket up (for a painter's pole; locks with one more brush_screw)",
+    "fit_test_painter": "fluted ring, flat (test piece: screw it onto the painter's pole)",
+    "stick_clamp": "standing on its flat bottom, stub up (for a stick clip, with the pole base)",
+    "stick_clamp_cap": "standing on its flat bottom",
+    "stick_screw": "standing on its knob",
 }
 
 
@@ -291,6 +409,8 @@ def print_pose(p: Params, name: str):
         "brush_holder": Rot(0, 90, 0),
         "fit_test_ear": Rot(180, 0, 0),
         "fit_test_lug": Rot(0, 90, 0),
+        "painter_base": Rot(180, 0, 0),
+        "fit_test_painter": Rot(180, 0, 0),
     }.get(name)
     if turn is not None:
         shape = turn * shape

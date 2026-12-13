@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from polemount import assembly as A
-from polemount import base, checks, phone, plates, verify
+from polemount import base, checks, painter, phone, plates, stick, verify
 from polemount.geom import cyl_x
 from polemount.joint import JOINT
 from polemount.params import Params
@@ -181,14 +181,23 @@ def test_plates_hold_the_tests_and_the_kit(default_params, tmp_path):
     pls = plates.plates(p)
     _assert_all(verify.check_plates(p))
 
-    def count(kit):
-        return Counter(s.name for pl in pls if pl.kit == kit for s in pl.slots)
+    def count(group):
+        return Counter(s.name for pl in pls if pl.group == group for s in pl.slots)
 
-    assert count(False) == Counter(plates.FIT_TESTS)
-    assert count(True) == Counter({n: A.QUANTITY[n] for n in A.KIT_PARTS})
+    assert count("tests") == Counter(plates.FIT_TESTS)
+    assert count("kit") == Counter({n: A.QUANTITY[n] for n in A.KIT_PARTS})
+    for group, _, parts in plates.ADAPTERS:
+        assert count(group) == Counter(parts)
+    assert all(pl.kit == (pl.group != "tests") for pl in pls)
     meshes = {n: checks.print_mesh(A.print_pose(p, n)) for n in A.PART_NAMES}
     files = plates.write(p, pls, meshes, tmp_path)
-    assert [f.name for f in files] == ["plate_1_fit_tests.3mf", f"plate_2_kit_d{p.pole.diameter:g}.3mf"]
+    d = p.pole.diameter
+    assert [f.name for f in files] == [
+        "plate_1_fit_tests.3mf",
+        f"plate_2_kit_d{d:g}.3mf",
+        "plate_3_painter.3mf",
+        f"plate_4_stick_d{d:g}.3mf",
+    ]
     with zipfile.ZipFile(files[1]) as z:
         model = z.read("3D/3dmodel.model").decode()
         config = z.read("Metadata/Slic3r_PE_model.config").decode()
@@ -205,5 +214,82 @@ def test_plates_for_the_biggest_pole():
     p.pole.diameter = 60.0
     p.validate()
     _assert_all(verify.check_plates(p))
-    assert sum(pl.kit for pl in plates.plates(p)) == 2
+    assert sum(pl.group == "kit" for pl in plates.plates(p)) == 2
 
+
+
+# ----------------------------------------------------------------------
+# Other poles
+# ----------------------------------------------------------------------
+@pytest.mark.parametrize("pitch", [4.0, 5.08, 6.35])
+@pytest.mark.parametrize("clearance", [0.2, 0.4, 0.6])
+def test_painter_thread_profile_stays_printable(pitch, clearance):
+    p = Params()
+    p.painter.thread_pitch, p.painter.clearance = pitch, clearance
+    s = painter.socket(p.validate())
+    assert s.crest >= painter.MIN_CREST - 1e-9
+    assert 0.5 <= s.depth <= painter.ENGAGE * pitch + 1e-9
+    assert s.r_minor > s.r_tip - pitch / 2  # clear of the tip's thread root
+
+
+def test_painter_thread_too_fine_is_rejected():
+    p = Params()
+    p.painter.thread_pitch, p.painter.clearance = 3.0, 1.0
+    with pytest.raises(ValueError):
+        painter.socket(p.validate())
+
+
+@pytest.mark.slow
+def test_painter_socket_fits_the_tip_with_the_clearance_asked_for(default_params):
+    """Moved along the axis or made fatter by more than the clearance, a tip
+    hits the socket's thread; by less, it does not."""
+    from build123d import Pos
+
+    p = default_params
+    s = painter.socket(p)
+    c = p.painter.clearance
+    socket_part = A.part(p, "painter_base")
+    tip = painter.tip_thread(s, s.z_mouth + 2.0, s.z_mouth + 20.0)
+    assert checks.overlap_volume(tip, socket_part) == 0.0
+    for dz in (c - 0.15, -(c - 0.15)):
+        assert checks.overlap_volume(Pos(0, 0, dz) * tip, socket_part) == 0.0
+    # Toward the closed end the Acme flank meets the socket's flat; toward
+    # the mouth the tip's crest corner meets the 45 degree flank.
+    assert checks.overlap_volume(Pos(0, 0, c + 0.1) * tip, socket_part) > 5.0
+    assert checks.overlap_volume(Pos(0, 0, -(c + 0.1)) * tip, socket_part) > 0.05
+    import dataclasses
+
+    fat = painter.tip_thread(dataclasses.replace(s, r_tip=s.r_tip + c + 0.1), s.z_mouth + 2.0, s.z_mouth + 20.0)
+    assert checks.overlap_volume(fat, socket_part) > 1.0
+
+
+@pytest.mark.slow
+def test_painter_base_on_its_pole(default_params):
+    _assert_all(verify.check_painter(default_params))
+
+
+@pytest.mark.slow
+def test_stick_clamp_beside_the_clip_head(default_params):
+    _assert_all(verify.check_stick(default_params))
+
+
+def test_stick_clamp_range_and_screws(default_params):
+    p = default_params
+    k = stick.clamp_dims(p, 60.0)
+    lo, hi = k.tube_range
+    assert lo <= p.stick.tube_diameter - 2.0 and hi >= p.stick.tube_diameter + 0.4
+    # At the nominal tube the screw has all its thread in the clamp half...
+    engaged = k.screw_len - (k.y_back - k.y_main)
+    assert engaged >= stick.TAP_LEN
+    # ...and on the thinnest it still has room past the thread.
+    assert engaged + stick.GAP <= stick.TAP_LEN + stick.OVERTRAVEL
+
+
+@pytest.mark.slow
+def test_stick_clamp_for_another_stick_and_pole():
+    p = Params()
+    p.pole.diameter, p.stick.tube_diameter, p.stick.head_width = 32.0, 28.0, 60.0
+    p.validate()
+    _assert_all(verify.check_parts(p, list(A.STICK_PARTS)))
+    _assert_all(verify.check_stick(p))
+    assert A.stick_offset(p) >= 60.0 / 2 + base.nut_radius(base.socket(p), p)

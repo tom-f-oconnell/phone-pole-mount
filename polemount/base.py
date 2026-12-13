@@ -88,7 +88,7 @@ def socket(p: Params) -> Socket:
     # The neck never gets thinner than the joint needs, however thin the pole.
     r_neck = max(spec.r_major + 1.0, 16.0)
     z_flare = JOINT.ear_bottom
-    z_neck_top = z_flare - (r_neck - JOINT.ear_x1)
+    z_neck_top = neck_top(r_neck)
     z_thread_top = z_neck_top - collar_len
     z_thread_bot = z_thread_top - THREAD_LEN
     z_tip = z_thread_bot - finger_len
@@ -113,13 +113,23 @@ def socket(p: Params) -> Socket:
     )
 
 
-def _ear(s: Socket, p: Params):
-    """Ear plate plus the 45 degree flare that blends it into the round neck."""
+def neck_top(r_neck: float) -> float:
+    """Where a round neck of radius ``r_neck`` meets the flare under the ear."""
+    return JOINT.ear_bottom - (r_neck - JOINT.ear_x1)
+
+
+def ear_on_neck(p: Params, r_neck: float):
+    """Ear plate plus the 45 degree flare that blends it into a round neck.
+
+    Every base (this one, the painter's pole one) ends in this; the neck below
+    ``neck_top(r_neck)`` is the caller's.
+    """
     j = JOINT
     r = j.lug_r
-    zf = s.z_flare
-    h = zf - s.z_neck_top
-    big = s.r_neck + 5
+    zf = j.ear_bottom
+    z_neck_top = neck_top(r_neck)
+    h = zf - z_neck_top
+    big = r_neck + 5
     flare = (
         prism_xz(
             [(j.ear_x0, zf), (j.ear_x1, zf), (j.ear_x1 + h, zf - h), (j.ear_x0 - h, zf - h)],
@@ -127,7 +137,7 @@ def _ear(s: Socket, p: Params):
             big,
         )
         & prism_yz([(-r, zf), (r, zf), (r + h, zf - h), (-r - h, zf - h)], -big, big)
-        & cyl_z(s.r_neck, s.z_neck_top, zf)
+        & cyl_z(r_neck, z_neck_top, zf)
     )
     return ear(p.fit.hole_clearance, j) + flare
 
@@ -152,7 +162,7 @@ def pole_base(p: Params):
         ]
     )
     body = body + Pos(0, 0, s.z_thread_bot) * threads.external_ridge(s.spec, THREAD_LEN)
-    body = body + _ear(s, p)
+    body = body + ear_on_neck(p, s.r_neck)
     # Bore, with a small lead-in so the pole finds its way.
     body = body - cyl_z(s.r_bore, s.z_tip - 1, s.z_bore_top)
     body = body - revolve_z(
@@ -162,6 +172,11 @@ def pole_base(p: Params):
     step_deg = 360.0 / s.n_slots
     body = body - [Rot(0, 0, (k + 0.5) * step_deg) * slot for k in range(s.n_slots)]
     return body
+
+
+def nut_radius(s: Socket, p: Params) -> float:
+    """Outside radius of the collet nut (over its flutes)."""
+    return s.r_major + p.fit.thread_clearance + NUT_WALL + 1.5
 
 
 def nut_length(s: Socket, p: Params) -> float:
@@ -192,7 +207,7 @@ def collet_nut(p: Params):
     s = socket(p)
     c = p.fit.thread_clearance
     r_thread, r_finger, r_exit, z_relief, z_step, z_cone, z_cone_end, z_end = _nut_stations(s, p)
-    r_out = r_thread + NUT_WALL + 1.5
+    r_out = nut_radius(s, p)
     flutes = max(8, 2 * round(r_out / 4))
     nut = lobed_disc(r_out, flutes, 1.5, 0, z_end)
     # 45 degree bevels top and bottom: nicer in the hand, no elephant foot.

@@ -16,7 +16,7 @@ from pathlib import Path
 from build123d import export_step
 
 from . import assembly as A
-from . import base, brush, checks, phone, plates, render, verify
+from . import base, brush, checks, painter, phone, plates, render, stick, verify
 from .geom import box
 from .joint import JOINT
 from .params import Params, load
@@ -105,6 +105,28 @@ def previews(p: Params, out: Path, log=print) -> list[Path]:
         columns=1,
     )
 
+    pp = A.painter_group(p, 110.0)
+    cut = [q for q in A.painter_group(p, 25.0) if q.name in verify.PAINTER_OWN]
+    shot(
+        "preview_painter.png",
+        [
+            ("painter's pole, brush 30 deg", pp + A.brush_group(p, -30.0), dict(view_dir=(1.0, 0.6, -0.35))),
+            ("painter's pole, landscape", pp + A.phone_group(p, "landscape", 0.0) if "landscape" in lugs else pp, front),
+            ("socket on the pole tip, cut through", cut, dict(view_dir=(0.0, 1.0, -0.12), clip=((0, 0, 0), (0, -1, 0)))),
+        ],
+        size=(700, 820),
+        columns=3,
+    )
+
+    panels = []
+    for which in A.stick_heads(p):
+        side = A.CLIP_SIDE[which]
+        heads = A.brush_group(p, -30.0) if which == "brush" else A.phone_group(p, which, 0.0)
+        label = "brush, 30 deg" if which == "brush" else which
+        view = dict(view_dir=(1.0, 0.6, -0.35)) if which == "brush" else front if which == "landscape" else back
+        panels.append((f"stick clip, {label}", A.stick_group(p, side, tube_length=60.0) + heads, view))
+    shot("preview_stick.png", panels, size=(700, 820), columns=len(panels))
+
     bed = box(0, p.printer.bed_x, 0, p.printer.bed_y, -1.0, 0.0)
     shot(
         "preview_print_plate.png",
@@ -132,6 +154,8 @@ def write_report(p: Params, out: Path, rows, results, cam, pls=(), name: str = "
     s = base.socket(p)
     c = phone.cradle(p)
     h = brush.holder_dims(p)
+    ps = painter.socket(p)
+    built = {r["name"] for r in rows}
     lines = [
         "# Build report",
         "",
@@ -147,26 +171,43 @@ def write_report(p: Params, out: Path, rows, results, cam, pls=(), name: str = "
         lines.append(
             f"| {r['name']} | {r['qty']} | `{r['file']}` | {sx:.0f} x {sy:.0f} x {sz:.0f} | {r['volume_cm3']:.0f} cm3 | {r['note']} |"
         )
-    total = sum(r["volume_cm3"] * r["qty"] for r in rows if r["name"] not in A.TEST_PIECES)
-    tests = sum(r["volume_cm3"] * r["qty"] for r in rows if r["name"] in A.TEST_PIECES)
+    def volume(names):
+        return sum(r["volume_cm3"] * r["qty"] for r in rows if r["name"] in names)
+
+    total, tests = volume(A.KIT_PARTS), volume(A.TEST_PIECES)
+    others = [
+        (label, volume(set(names) - set(A.TEST_PIECES)))
+        for label, names in (("the painter's pole base", A.PAINTER_PARTS), ("the stick clamp", A.STICK_PARTS))
+    ]
+    others = [(label, v) for label, v in others if v]
     lines += [
         "",
         f"Solid volume of the kit parts listed: {total:.0f} cm3 (the weight depends on infill; "
         f"with 2 mm walls and 40% infill expect very roughly {0.75 * total * 1.27:.0f} g of PETG)."
-        + (f"  The test pieces add {tests:.0f} cm3." if tests else ""),
+        + (f"  The test pieces add {tests:.0f} cm3." if tests else "")
+        + "".join(f"  {label[0].upper() + label[1:]} adds {v:.0f} cm3." for label, v in others),
         "",
         "## Key dimensions",
         "",
         f"- Pole socket: bore {2 * s.r_bore:.1f} mm, {s.depth:.0f} mm deep, {s.n_slots} collet fingers.",
-        f"- Collet nut: {2 * (s.r_major + p.fit.thread_clearance + base.NUT_WALL + 1.5):.0f} mm across, {base.nut_length(s, p):.0f} mm long; "
+        f"- Collet nut: {2 * base.nut_radius(s, p):.0f} mm across, {base.nut_length(s, p):.0f} mm long; "
         f"thread {s.spec.major_d:.1f} x {s.spec.pitch:g} mm.",
         f"- Base height, finger tips to top of ear: {s.height:.0f} mm.",
         f"- Phone clamp: phones {p.phone.width_min:g} to {p.phone.width_max:g} mm wide and up to {p.phone.thickness_max:g} mm thick (with case).",
         f"- Phone clamp screw: M12 x 3 printed thread, {c.screw_len:.0f} mm long.",
         f"- Brush sleeve: {h.wi:.0f} x {h.ti:.0f} mm opening, {p.brush.grip_length:g} mm deep.",
         f"- Tilt joint: {JOINT.n_teeth} teeth, locks every {JOINT.step_deg:g} degrees.",
-        "",
+        f"- Painter's pole base: screws onto a {p.painter.thread_diameter:g} mm tip of {p.painter.thread_pitch:g} mm "
+        f"pitch, {painter.THREAD_LEN:g} mm of thread, {ps.height:.0f} mm tall; one brush_screw locks it.",
     ]
+    if "stick_clamp" in built:  # (the stub's offset takes building the heads)
+        k = stick.clamp_dims(p, A.stick_offset(p))
+        lines.append(
+            f"- Stick clamp: grips a {k.tube_range[0]:.1f} to {k.tube_range[1]:.1f} mm tube with two "
+            f"{k.screw_len:g} mm stick_screws; its {2 * k.r_stub:g} mm stub (for pole_base) stands {k.offset:g} mm off "
+            f"the stick, for a clip head up to {p.stick.head_width:g} mm across."
+        )
+    lines.append("")
     if pls:
         lines += [
             "## Print plates",
@@ -270,6 +311,10 @@ def main(argv=None) -> int:
                 results += verify.check_joint_test(p)
             if "fit_test_cradle" in names:
                 results += verify.check_cradle_test(p)
+            if "painter_base" in names:
+                results += verify.check_painter(p, args.sweep)
+            if set(A.STICK_PARTS) <= set(names):
+                results += verify.check_stick(p)
             for r in results:
                 log(r.line())
         else:
