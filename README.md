@@ -48,6 +48,9 @@ A build takes about four minutes and writes to `out/`:
 
 Only `pole_base_d<D>` and `collet_nut_d<D>` depend on the pole, so a second
 pole needs just those two: `make POLE_D=19 ARGS="--only pole_base,collet_nut"`.
+That skips the print plates; plain `make POLE_D=19` also writes
+`plates/plate_2_kit_d19.3mf` with them in it. To keep a pole size for every
+build, set `pole.diameter` in `params.toml` instead.
 
 `make` only builds again when `params.toml`, the code, `POLE_D` or `ARGS`
 changed since the last successful build; otherwise it just says `out/ is up
