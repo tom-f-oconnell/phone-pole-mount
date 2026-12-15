@@ -8,10 +8,9 @@
 PY     := venv/bin/python
 POLE_D ?=
 ARGS   ?=
-SRC    := $(wildcard params.toml) $(wildcard polemount/*.py)
 BUILD_ARGS := $(strip $(if $(POLE_D),--pole-d $(POLE_D)) $(ARGS))
 
-.PHONY: all build setup test test-fast clean FORCE
+.PHONY: all build setup test test-fast clean
 
 all: build
 
@@ -21,19 +20,11 @@ venv/.ready: requirements.txt setup.sh
 	./setup.sh
 	touch $@
 
-build: out/.built
-	@echo "out/ is up to date"
-
-# touched only when the build succeeds (it fails if any check fails)
-out/.built: $(SRC) out/.args venv/.ready
-	$(PY) -m polemount.build $(BUILD_ARGS)
-	touch $@
-
-# rewritten only when POLE_D or ARGS differ from the last build's, so that
-# changing them alone builds again
-out/.args: FORCE
-	@mkdir -p $(@D)
-	@printf '%s\n' '$(subst ','\'',$(BUILD_ARGS))' | cmp -s - $@ || printf '%s\n' '$(subst ','\'',$(BUILD_ARGS))' > $@
+# cad_build runs polemount.build only if the contents of these inputs, or the
+# arguments, changed since the last build that succeeded (it fails if any check
+# fails)
+build: venv/.ready
+	@$(PY) -m cad_build polemount.build --inputs params.toml requirements.txt polemount -- $(BUILD_ARGS)
 
 test: setup
 	$(PY) -m pytest

@@ -8,10 +8,10 @@ All lengths are millimetres, all angles degrees.
 
 from __future__ import annotations
 
-import dataclasses
-import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from cad_build.params import ParamSet, in_range
 
 
 @dataclass
@@ -109,7 +109,7 @@ class Printer:
 
 
 @dataclass
-class Params:
+class Params(ParamSet):
     pole: Pole = field(default_factory=Pole)
     fit: Fit = field(default_factory=Fit)
     phone: Phone = field(default_factory=Phone)
@@ -121,68 +121,33 @@ class Params:
 
     # ------------------------------------------------------------------
     def validate(self) -> "Params":
-        def rng(name, v, lo, hi):
-            if not (lo <= v <= hi):
-                raise ValueError(f"{name} = {v} is outside the supported range {lo}..{hi}")
-
-        rng("pole.diameter", self.pole.diameter, 10.0, 60.0)
-        rng("pole.clearance", self.pole.clearance, 0.0, 1.0)
-        rng("fit.thread_clearance", self.fit.thread_clearance, 0.1, 0.8)
-        rng("fit.slide_clearance", self.fit.slide_clearance, 0.05, 0.6)
-        rng("fit.hole_clearance", self.fit.hole_clearance, 0.2, 1.0)
-        rng("phone.width_min", self.phone.width_min, 40.0, 100.0)
-        rng("phone.width_max", self.phone.width_max, self.phone.width_min + 5.0, 130.0)
-        rng("phone.thickness_max", self.phone.thickness_max, 7.0, 20.0)
-        rng("phone.jaw_width", self.phone.jaw_width, 30.0, 60.0)
+        in_range("pole.diameter", self.pole.diameter, 10.0, 60.0)
+        in_range("pole.clearance", self.pole.clearance, 0.0, 1.0)
+        in_range("fit.thread_clearance", self.fit.thread_clearance, 0.1, 0.8)
+        in_range("fit.slide_clearance", self.fit.slide_clearance, 0.05, 0.6)
+        in_range("fit.hole_clearance", self.fit.hole_clearance, 0.2, 1.0)
+        in_range("phone.width_min", self.phone.width_min, 40.0, 100.0)
+        in_range("phone.width_max", self.phone.width_max, self.phone.width_min + 5.0, 130.0)
+        in_range("phone.thickness_max", self.phone.thickness_max, 7.0, 20.0)
+        in_range("phone.jaw_width", self.phone.jaw_width, 30.0, 60.0)
         if self.phone.lugs not in ("both", "landscape", "portrait"):
             raise ValueError(f"phone.lugs = {self.phone.lugs!r} must be both, landscape or portrait")
-        rng("brush.handle_width", self.brush.handle_width, 10.0, 45.0)
-        rng("brush.handle_thickness", self.brush.handle_thickness, 6.0, 28.0)
-        rng("brush.grip_length", self.brush.grip_length, 50.0, 90.0)
-        rng("painter.thread_diameter", self.painter.thread_diameter, 15.0, 30.0)
-        rng("painter.thread_pitch", self.painter.thread_pitch, 3.0, 7.0)
-        rng("painter.clearance", self.painter.clearance, 0.1, 1.0)
-        rng("stick.tube_diameter", self.stick.tube_diameter, 10.0, 40.0)
-        rng("stick.head_width", self.stick.head_width, 10.0, 120.0)
-        rng("preview.stick_head_height", self.preview.stick_head_height, 20.0, 400.0)
-        rng("printer.bed_x", self.printer.bed_x, 120.0, 1000.0)
-        rng("printer.bed_y", self.printer.bed_y, 120.0, 1000.0)
-        rng("printer.bed_z", self.printer.bed_z, 100.0, 1000.0)
-        rng("printer.nozzle", self.printer.nozzle, 0.25, 1.2)
+        in_range("brush.handle_width", self.brush.handle_width, 10.0, 45.0)
+        in_range("brush.handle_thickness", self.brush.handle_thickness, 6.0, 28.0)
+        in_range("brush.grip_length", self.brush.grip_length, 50.0, 90.0)
+        in_range("painter.thread_diameter", self.painter.thread_diameter, 15.0, 30.0)
+        in_range("painter.thread_pitch", self.painter.thread_pitch, 3.0, 7.0)
+        in_range("painter.clearance", self.painter.clearance, 0.1, 1.0)
+        in_range("stick.tube_diameter", self.stick.tube_diameter, 10.0, 40.0)
+        in_range("stick.head_width", self.stick.head_width, 10.0, 120.0)
+        in_range("preview.stick_head_height", self.preview.stick_head_height, 20.0, 400.0)
+        in_range("printer.bed_x", self.printer.bed_x, 120.0, 1000.0)
+        in_range("printer.bed_y", self.printer.bed_y, 120.0, 1000.0)
+        in_range("printer.bed_z", self.printer.bed_z, 100.0, 1000.0)
+        in_range("printer.nozzle", self.printer.nozzle, 0.25, 1.2)
         return self
-
-    def set(self, dotted: str, value: str) -> None:
-        """Apply one ``section.key=value`` override (as used by the CLI)."""
-        section, _, key = dotted.partition(".")
-        if not key or not hasattr(self, section):
-            raise KeyError(f"unknown parameter '{dotted}' (expected section.key)")
-        target = getattr(self, section)
-        if not hasattr(target, key):
-            raise KeyError(f"unknown parameter '{dotted}'")
-        current = getattr(target, key)
-        if isinstance(current, bool):
-            parsed = value.strip().lower() in ("1", "true", "yes", "on")
-        else:
-            parsed = type(current)(value)
-        setattr(target, key, parsed)
-
-    def as_dict(self) -> dict:
-        return dataclasses.asdict(self)
 
 
 def load(path: str | Path | None = None, overrides: list[str] | None = None) -> Params:
     """Read ``params.toml`` (if given), apply ``section.key=value`` overrides."""
-    p = Params()
-    if path is not None:
-        data = tomllib.loads(Path(path).read_text())
-        for section, values in data.items():
-            if not isinstance(values, dict):
-                raise KeyError(f"top-level key '{section}' must be a [section]")
-            for key, value in values.items():
-                p.set(f"{section}.{key}", str(value))
-    for item in overrides or []:
-        dotted, sep, value = item.partition("=")
-        if not sep:
-            raise ValueError(f"override '{item}' is not of the form section.key=value")
-        p.set(dotted.strip(), value.strip())
-    return p.validate()
+    return Params.load(path, overrides)

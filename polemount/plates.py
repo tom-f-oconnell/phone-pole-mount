@@ -21,9 +21,9 @@ from pathlib import Path
 
 import numpy as np
 from build123d import Pos, Rot
+from cad_build import threemf
 
 from . import assembly as A
-from . import threemf
 from .params import Params
 
 MARGIN = 5.0  # kept clear along the edges of the bed

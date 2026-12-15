@@ -38,8 +38,9 @@ system-wide. `./setup.sh` creates `venv` and installs the pinned, free
 toolchain from PyPI: [build123d](https://github.com/gumyr/build123d)
 (Apache-2.0) on the OpenCascade kernel (LGPL), plus bd_warehouse, numpy,
 scipy and pillow. It also installs
-[cad-render](https://github.com/tom-f-oconnell/cad-render), the preview
-renderer shared with pet-running-wheel, from GitHub.
+[cad-render](https://github.com/tom-f-oconnell/cad-render) (the preview
+renderer) and [cad-build](https://github.com/tom-f-oconnell/cad-build) (build
+tools), both shared with pet-running-wheel, from GitHub.
 
 A build takes about ten minutes and writes to `out/`:
 
@@ -375,10 +376,9 @@ polemount/
   painter.py         painter's pole base (Acme-thread socket)
   stick.py           stick clip clamp and its stub
   assembly.py        parts placed as in use, print orientations
-  checks.py          interference, mesh, overhang and camera measurements
+  checks.py          camera measurements (interference, mesh and overhang: cad-build)
   verify.py          the check list run on each build
   plates.py          print plates: layout and per-part slicer settings
-  threemf.py         3MF writer for PrusaSlicer
   render.py          picture colours (the renderer is cad-render)
   build.py           command line
 tests/               pytest suite

@@ -38,7 +38,7 @@ def export_parts(p: Params, out: Path, names, step: bool, log=print, meshes: dic
         v, t = checks.print_mesh(shape)
         if meshes is not None:
             meshes[name] = (v, t)
-        checks.write_stl(out / f"{stem}.stl", v, t)
+        checks.write_stl(out / f"{stem}.stl", v, t, header="polemount binary STL")
         if step:
             export_step(shape, str(out / f"{stem}.step"))
         bb = shape.bounding_box()

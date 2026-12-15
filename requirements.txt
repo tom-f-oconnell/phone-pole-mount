@@ -1,6 +1,6 @@
 # Everything is free software from PyPI, except cad-render (the preview
-# renderer, shared with pet-running-wheel) from GitHub; ./setup.sh installs
-# it all into venv.
+# renderer) and cad-build (build tools), both shared with pet-running-wheel,
+# from GitHub; ./setup.sh installs it all into venv.
 # build123d (Apache-2.0) is the CAD library; it drives the OpenCascade
 # geometry kernel (LGPL-2.1), shipped as the cadquery-ocp wheels.
 build123d==0.13.0
@@ -11,4 +11,5 @@ numpy==2.5.5
 scipy==1.18.1
 pillow==13.0.0           # preview pictures
 cad-render @ git+https://github.com/tom-f-oconnell/cad-render@v0.1.0  # preview renderer
+cad-build @ git+https://github.com/tom-f-oconnell/cad-build@v0.1.0  # build tools
 pytest==9.2.0            # test suite
